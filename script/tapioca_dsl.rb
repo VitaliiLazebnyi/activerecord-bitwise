@@ -9,7 +9,8 @@
 # Tapioca; this check is the one that runs it inside Tapioca itself.
 #
 # The Rails application of fixtures/tapioca_app is copied to a temporary directory, where:
-#   1. its bundle is resolved (the gem from this checkout, the newest Rails, Sorbet and Tapioca);
+#   1. its bundle is installed exactly as fixtures/tapioca_app/Gemfile.lock pins it (the gem from this checkout,
+#      and the Rails, Sorbet and Tapioca of the lockfile; nothing is resolved, and the lockfile is never rewritten);
 #   2. `tapioca gem` generates the RBIs of the gems and `tapioca dsl` the RBIs of the model: Tapioca finds the
 #      compiler in the gem by itself and runs it next to its own ActiveRecord compilers;
 #   3. `srb tc` checks app/usage/account_usage.rb, which calls every kind of generated method in every
@@ -19,7 +20,7 @@
 #   5. script/runtime_check.rb runs the calls of step 3 against a database (a declared method that does not
 #      exist, or returns something else than its signature says, fails here).
 #
-# Usage: bundle exec rake tapioca_dsl (resolving the bundle needs the network unless every gem is installed)
+# Usage: bundle exec rake tapioca_dsl (installing the bundle needs the network unless every gem is installed)
 
 require 'bundler'
 require 'fileutils'
@@ -34,14 +35,13 @@ at_exit { FileUtils.remove_entry(app) }
 FileUtils.cp_r(File.join(root, 'fixtures', 'tapioca_app', '.'), app)
 
 # Rails, Sorbet and Tapioca are third-party code: like the other tools of the Rakefile they run without Ruby's
-# verbose warnings (Tapioca redefines exit and abort), with the deprecation warnings. The bundle is resolved by
-# the run, whatever the caller froze.
+# verbose warnings (Tapioca redefines exit and abort), with the deprecation warnings. The bundle is the committed
+# one, in place (its lockfile names the gem by the relative path of this checkout), and frozen: a lockfile that
+# no longer matches the Gemfile or the gemspec fails the check instead of being resolved again.
 environment = [
   'env',
-  "ACTIVERECORD_BITWISE_PATH=#{root}",
-  "BUNDLE_GEMFILE=#{File.join(app, 'Gemfile')}",
-  'BUNDLE_DEPLOYMENT=false',
-  'BUNDLE_FROZEN=false',
+  "BUNDLE_GEMFILE=#{File.join(root, 'fixtures', 'tapioca_app', 'Gemfile')}",
+  'BUNDLE_FROZEN=true',
   'RUBYOPT=-W:deprecated'
 ]
 # Runs a command in the application; returns its output (both streams) and whether it succeeded.
@@ -62,7 +62,7 @@ run =
     abort("Tapioca DSL check: `#{title}` failed") unless succeeded
   end
 
-# The bundle: from the installed gems when they suffice, from rubygems.org otherwise.
+# The locked bundle: from the installed gems when they suffice, from rubygems.org otherwise.
 _output, installed = capture.call(%w[bundle install --local])
 run.call(%w[bundle install --quiet]) unless installed
 [%w[tapioca gem], %w[tapioca dsl], %w[srb tc]].each { |command| run.call(['bundle', 'exec', *command]) }

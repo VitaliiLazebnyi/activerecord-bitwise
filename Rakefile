@@ -145,9 +145,19 @@ task :debride do
   end
 end
 
-desc 'Audit the locked gems against the Ruby Advisory Database'
+desc 'Audit the locked gems (Gemfile.lock and the Tapioca fixture application) against the Ruby Advisory Database'
 task :audit do
   sh 'env', THIRD_PARTY_RUBYOPT, 'bundle', 'exec', 'bundler-audit', 'check', '--update'
+  sh(
+    'env',
+    THIRD_PARTY_RUBYOPT,
+    'bundle',
+    'exec',
+    'bundler-audit',
+    'check',
+    '--gemfile-lock',
+    'fixtures/tapioca_app/Gemfile.lock'
+  )
 end
 
 desc 'Fail on outdated dependencies that are not on the documented hold list (needs the network)'

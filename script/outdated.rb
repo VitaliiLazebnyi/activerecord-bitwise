@@ -6,10 +6,10 @@
 
 # Fails when a dependency of the repository is not at its newest release and is not on the documented hold list
 # (script/outdated_holds.yml), or when a listed hold is no longer needed. It covers the gems of Gemfile.lock (every
-# group, the optional ones included), the GitHub Actions of the workflows (release tag and commit), the Docker images
-# of the workflows (newest major version and the digest of their tag), every pinned Ruby (the newest patch release of
-# its line, and the newest line in .ruby-version), the Python linters of tools/requirements.txt and the release
-# binaries the workflows download.
+# group, the optional ones included) and of fixtures/tapioca_app/Gemfile.lock, the GitHub Actions of the workflows
+# (release tag and commit), the Docker images of the workflows (newest major version and the digest of their tag),
+# every pinned Ruby (the newest patch release of its line, and the newest line in .ruby-version), the Python linters
+# of tools/requirements.txt and the release binaries the workflows download.
 #
 # Usage: bundle exec rake outdated (needs the network)
 

@@ -246,7 +246,7 @@ jobs:
     timeout-minutes: 10
 
   # The DSL compiler the gem ships, run by Tapioca itself (the specs run it against a stand-in). The bundle of the
-  # fixture application is resolved by the run, like a user's bundle: the newest Rails, Sorbet and Tapioca.
+  # fixture application is installed as its committed lockfile pins it (fixtures/tapioca_app/Gemfile.lock).
   tapioca-dsl:
     name: "Tapioca DSL compiler"
     permissions:

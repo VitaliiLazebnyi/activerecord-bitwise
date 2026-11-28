@@ -2,13 +2,14 @@
 
 # Copyright (c) 2026 VitaliiLazebnyi
 
-# The bundle of the Tapioca fixture application. `rake tapioca_dsl` copies the application to a temporary
-# directory and resolves this bundle there, like a user's bundle (and like CI resolves the bundles of gemfiles/),
-# so the check runs against the newest Rails, Sorbet and Tapioca the gem allows.
+# The bundle of the Tapioca fixture application. Gemfile.lock next to this file pins it, so `rake tapioca_dsl` (a
+# part of the release gate) runs the same Rails, Sorbet and Tapioca on every machine and on every day. The gems
+# carry no version requirement here: the lockfile is kept at the newest releases by `rake outdated` and
+# Dependabot, like the Gemfile.lock of the repository.
 source 'https://rubygems.org'
 
-# The gem under test, from this checkout (script/tapioca_dsl.rb names it when the application is copied).
-gem 'activerecord-bitwise', path: ENV.fetch('ACTIVERECORD_BITWISE_PATH', File.expand_path('../..', __dir__))
+# The gem under test, from this checkout.
+gem 'activerecord-bitwise', path: '../..'
 
 # Tapioca aborts on pending migrations through Rails whenever it compiles an ActiveRecord model, so the
 # application is a Rails application; it loads the ActiveRecord railtie only.

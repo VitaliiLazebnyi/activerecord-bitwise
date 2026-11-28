@@ -22,8 +22,8 @@ AllCops:
   TargetRubyVersion: 3.3
 
 # The Gemfile of the Tapioca fixture application is the bundle of an application, not of this gem: it has no
-# gemspec to move its gems to, and it is resolved without version constraints on purpose, so that
-# `rake tapioca_dsl` meets the newest Rails, Sorbet and Tapioca, like the bundle of a user.
+# gemspec to move its gems to, and it carries no version requirement because its committed Gemfile.lock pins every
+# gem, and `rake outdated` and Dependabot keep that lockfile at the newest Rails, Sorbet and Tapioca.
 Bundler/GemVersion:
   Exclude:
     - "fixtures/tapioca_app/Gemfile"

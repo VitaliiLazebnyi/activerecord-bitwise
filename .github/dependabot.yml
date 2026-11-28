@@ -12,6 +12,17 @@ updates:
     package-ecosystem: "bundler"
     schedule:
       interval: "weekly"
+  # fixtures/tapioca_app/Gemfile.lock (the Rails application `rake tapioca_dsl` runs Tapioca in).
+  - cooldown:
+      default-days: 7
+    directory: "/fixtures/tapioca_app"
+    groups:
+      tapioca-fixture:
+        patterns:
+          - "*"
+    package-ecosystem: "bundler"
+    schedule:
+      interval: "weekly"
   # The pinned actions of .github/workflows.
   - cooldown:
       default-days: 7
