@@ -85,10 +85,17 @@ was finished, not release dates. Nothing listed in them, or here, is installable
 - Release workflow: the gem is pushed to RubyGems before the GitHub release is created, so a failed push no longer
   leaves a release without a gem, and the release gate no longer includes the outdated-dependency check (it still
   runs in CI).
-- Development dependencies: `rubocop-md` 2.x to 3.0 and, for the PostgreSQL test run, pg 1.6 to 1.7. The
-  diff-lcs and prism holds now quote rspec-expectations 3.13.6 and rspec-mocks 3.13.9.
-- CI: ruby/setup-ruby v1.338.0, `github/codeql-action` v4.39.3, zizmorcore/zizmor-action v0.8.1, and
-  current digests of the PostgreSQL 18, MySQL LTS and MySQL latest service images.
+- Development dependencies: `rubocop-md` 2.x to 3.0 and, for the PostgreSQL test run, pg 1.6 to 1.7; then every
+  gem of `Gemfile.lock` to its newest release (RuboCop 1.93.0, Sorbet 0.6.13729, YARD 0.9.46, Flay 2.14.5,
+  Flog 4.10.0, ...). diff-lcs stays on 1.x (rspec-expectations 3.13.6 and rspec-mocks 3.13.9 require it) and
+  prism on 1.x (debride 1.15.2 and rbi 0.5.0 require it). Two predicates of the conditions rewrite spell their
+  pattern match the way Sorbet 0.6.13729 can type; their behavior is unchanged.
+- CI: `step-security/harden-runner` v2.23.0, ruby/setup-ruby v1.345.0, `github/codeql-action` v4.39.5,
+  `rubygems/configure-rubygems-credentials` v2.2.0, `ossf/scorecard-action` v2.6.0,
+  `actions/dependency-review-action` v5.0.1, the PostgreSQL service image 18 to 19, current digests of the MySQL
+  LTS and MySQL latest service images, and the linters zizmor 1.33.1, rumdl 0.3.9 and typos 1.52.2.
+- The pinned Rubies (4.0.9, 3.4.12, 3.3.13) are on the hold list of the outdated check: the required status checks
+  of `main` name the patch release ("RSpec (Ruby 4.0.9)"), so the Rubies and the ruleset have to move together.
 - Quality gate `rake tapioca_dsl` (part of `rake`, a job of its own in CI): the Tapioca compiler runs inside Tapioca,
   in the Rails application of `fixtures/tapioca_app`, next to Tapioca's own ActiveRecord compilers. Sorbet then
   checks code that calls every generated method in every documented form, must refuse a file of wrong calls line

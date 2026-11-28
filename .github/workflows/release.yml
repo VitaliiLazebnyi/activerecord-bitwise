@@ -24,7 +24,7 @@ jobs:
       # Audit, not block: the release only runs for a version tag, so an allow-list could not be exercised before
       # the publish it would have to let through. The egress of every release is recorded (StepSecurity insights).
       - name: "Harden the runner (egress audit)"
-        uses: "step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a"  # v2.22.4
+        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
         with:
           disable-sudo-and-containers: "true"
           egress-policy: "audit"
@@ -37,7 +37,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199"  # v1.338.0
+        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
         with:
           bundler-cache: false
           ruby-version: ".ruby-version"
@@ -59,7 +59,7 @@ jobs:
       - name: "Verify the built gem is signed (fails without a certificate chain)"
         run: "gem spec \"activerecord-bitwise-${VERSION}.gem\" cert_chain | grep -q 'BEGIN CERTIFICATE'"
       # Pinned to the v2.1.0 release SHA (credential-handling step; never track a mutable ref here).
-      - uses: "rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a"  # v2.1.0
+      - uses: "rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f"  # v2.2.0
       - name: "Publish to RubyGems"
         run: "gem push \"activerecord-bitwise-${VERSION}.gem\""
       # After the push, never before it: a release on GitHub must not exist for a gem RubyGems does not serve.
@@ -85,7 +85,7 @@ jobs:
     steps:
       # Audit, not block: see the build_and_release job.
       - name: "Harden the runner (egress audit)"
-        uses: "step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a"  # v2.22.4
+        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
         with:
           disable-sudo-and-containers: "true"
           egress-policy: "audit"
@@ -98,7 +98,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199"  # v1.338.0
+        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
         with:
           bundler-cache: false
           ruby-version: ".ruby-version"
@@ -126,7 +126,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a"  # v2.22.4
+        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -156,7 +156,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a"  # v2.22.4
+        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443

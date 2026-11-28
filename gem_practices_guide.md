@@ -10,10 +10,13 @@ The project leverages [Sorbet](https://sorbet.org/) for robust, static type chec
 
 - **Dependencies**: Includes `sorbet-runtime` as a runtime dependency and `sorbet` / `yard-sorbet` as development
   dependencies.
+
 - **Static Configuration**: The `sorbet/config` file is used to aggressively ignore irrelevant paths (`vendor/`,
   `coverage/`, `doc/`, `spec/`, etc.) to improve scanning performance.
+
 - **Strictness**: Code files are expected to utilize `# typed: strong` or `# typed: strict` inline pragmas to ensure
   comprehensive type safety.
+
 - **Runtime Testing Exclusions**: Within `spec/spec_helper.rb`, the runtime type error listeners are stubbed out during
   RSpec execution:
 
@@ -35,6 +38,7 @@ default rule set.
   - `rubocop-performance`
   - `rubocop-thread_safety` (imperative for async/threaded workloads)
   - `rubocop-rake`, `rubocop-rspec`, `rubocop-md` (Markdown linting).
+
 - **Custom Local Cops**: The configuration allows for custom, domain-specific AI cops defined in the project:
 
   ```yaml
@@ -117,6 +121,7 @@ Cryptographic signing ensures end-to-end security and integrity verification of 
   ```
 
 - The public certificate is distributed with the repository.
+
 - The private key is securely stored in CI secrets and dynamically evaluated. It prevents the local `gem build` from
   failing for developers who do not possess the private key.
 

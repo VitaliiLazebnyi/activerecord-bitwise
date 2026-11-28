@@ -294,7 +294,7 @@ module ActiveRecord
       def self.mask_like?(value)
         case value
         in Integer | nil | Range | Relation | StatementCache::Substitute then true
-        in Array => list then !list.empty? && list.all?(Integer)
+        in Array[Integer, *] => list then list.all?(Integer)
         else false
         end
       end
@@ -304,7 +304,10 @@ module ActiveRecord
       # @return [Boolean]
       sig { params(value: Object).returns(T::Boolean) }
       def self.sql_or_mask?(value)
-        value in Integer | nil | Arel::Nodes::SqlLiteral | Arel::Nodes::Node
+        case value
+        in Integer | nil | Arel::Nodes::SqlLiteral | Arel::Nodes::Node then true
+        else false
+        end
       end
       private_class_method :sql_or_mask?
     end
