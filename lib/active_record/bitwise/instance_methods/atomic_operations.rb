@@ -4,8 +4,10 @@
 # Copyright (c) 2026 VitaliiLazebnyi
 
 require 'active_record'
+require 'active_record/bitwise/atomic_update'
 require 'active_record/bitwise/instance_methods/attribute_writes'
 require 'active_record/bitwise/instance_methods/raw_cache'
+require 'active_record/bitwise/raw_mask'
 require 'sorbet-runtime'
 
 module ActiveRecord
@@ -40,27 +42,45 @@ module ActiveRecord
         end
 
         # Runs the class-level atomic UPDATE (see {Model::GeneratedMethods}) for this record and reads the
-        # result back.
+        # result back. Both statements address the row by the primary key of the model and ignore its default
+        # scope: the record is in hand, whatever scope would hide its row.
         # @param column_name [Symbol]
         # @param operation [Symbol] Either :add or :remove.
         # @param values [Array<Object>] The flags to add or remove.
+        # @raise [ActiveRecord::RecordNotFound] When the row no longer exists.
         # @return [void]
         sig { params(column_name: Symbol, operation: Symbol, values: T::Array[Object]).void }
         def _bitwise_apply(column_name, operation, values)
           klass = self.class
-          identity = id
-          klass.__send__(:"_bitwise_#{operation}_#{column_name}", values, identity)
-          _bitwise_store(column_name, klass.where(id: identity).lock(true).pick(column_name))
+          # In a list, because a composite primary key is an Array itself.
+          ids = [id]
+          klass.unscoped do
+            klass.__send__(:"_bitwise_#{operation}_#{column_name}", values, ids)
+            _bitwise_store(column_name, AtomicUpdate.rows(klass, ids).lock(true).pick(column_name))
+          end
         end
 
-        # Stores +plucked+, the value just read from the database, as the record's value for +column_name+.
+        # Stores the raw bitmask of +plucked+, the value just read from the database, as the record's value for
+        # +column_name+ (like assigning the Integer: flags and unmapped bits are those of the row).
         # @param column_name [Symbol]
-        # @param plucked [Object, nil] The column value as read (the flag array, stamped with the raw bitmask).
+        # @param plucked [Object, nil] The column value as read (the flag array, stamped with the raw bitmask),
+        #   or nil when there is no such row (a NULL column reads as an empty flag array).
+        # @raise [ActiveRecord::RecordNotFound] When +plucked+ is nil. The record is left as it was.
         # @return [void]
         sig { params(column_name: Symbol, plucked: T.nilable(Object)).void }
         def _bitwise_store(column_name, plucked)
-          write_attribute(column_name, plucked)
+          raise(RecordNotFound, _bitwise_missing_row(column_name)) unless plucked
+
+          write_attribute(column_name, RawMask.mask_of(plucked))
           _bitwise_settle(column_name)
+        end
+
+        # Why an atomic update of +column_name+ could not be read back.
+        # @param column_name [Symbol]
+        # @return [String]
+        sig { params(column_name: Symbol).returns(String) }
+        def _bitwise_missing_row(column_name)
+          "cannot atomically update #{column_name}: the row of #{self.class.name} #{id} no longer exists"
         end
 
         # Forgets the pending changes of +column_name+ (the value just written equals the database).

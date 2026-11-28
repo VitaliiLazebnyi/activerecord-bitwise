@@ -47,6 +47,8 @@ DEBRIDE_ALLOWED = {
   inherited: 'Ruby calls it when a model class is subclassed',
   create_path: 'the spec stand-in for RBI::Tree#create_path, called by the Tapioca compiler under test',
   to_i: 'the spec stand-in bitmask, converted by Integer() in lib/',
+  build_having_clause: 'ActiveRecord::QueryMethods override, called by Rails for having',
+  permitted?: 'the spec stand-in for strong parameters, asked by ActiveModel::ForbiddenAttributesProtection',
   warn: "Ruby's Warning module calls it (spec/support/warning_guard.rb)"
 }.freeze
 
@@ -88,6 +90,11 @@ task :typecheck do
   # Tapioca already merges the RBIs that gems ship themselves (e.g. prism, spoom) into the generated ones;
   # srb must not load them a second time.
   sh('env', 'SRB_SKIP_GEM_RBIS=1', 'bundle', 'exec', 'srb', 'tc')
+end
+
+desc 'Run the Tapioca DSL compiler of the gem through `tapioca dsl` in a fixture application, then check its RBIs'
+task :tapioca_dsl do
+  ruby 'script/tapioca_dsl.rb'
 end
 
 desc 'Parse the YARD documentation (warnings are fatal), require 100% coverage and a description everywhere'
@@ -179,4 +186,6 @@ task :legacy_suite do
   ruby 'script/legacy_suite.rb'
 end
 
-task default: %i[spec legacy_suite rubocop suppressions typecheck yard reek flay flog debride audit package]
+task default: %i[
+  spec legacy_suite rubocop suppressions typecheck tapioca_dsl yard reek flay flog debride audit package
+]

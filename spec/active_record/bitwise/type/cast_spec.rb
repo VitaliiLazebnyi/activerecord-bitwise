@@ -50,8 +50,12 @@ RSpec.describe(ActiveRecord::Bitwise::Type, '#cast') do
   end
 
   context 'with a String' do
-    it 'treats a bare numeric string as a bitmask' do
-      expect(type.cast('5')).to(eq(%i[admin author]))
+    it 'treats a bare numeric string as an unknown name, not as a bitmask' do
+      expect(type.cast('5')).to(eq(%w[5]))
+    end
+
+    it 'gives a bare numeric string no raw bitmask' do
+      expect(type.serialize(type.cast('255'))).to(eq(0))
     end
 
     it 'treats a mapped name as a flag instead of a bitmask' do
@@ -195,20 +199,14 @@ RSpec.describe(ActiveRecord::Bitwise::Type, '#cast') do
   end
 
   context 'with a numeric string of several digits' do
-    it 'treats it as a bitmask' do
-      expect(type.cast('12')).to(eq(%i[author subscriber]))
-    end
-  end
-
-  context 'with a numeric string that has a leading zero' do
-    it 'reads it as a decimal bitmask, not an octal one' do
-      expect(type.cast('010')).to(eq(%i[editor subscriber]))
+    it 'treats it as an unknown name' do
+      expect(type.cast('12')).to(eq(%w[12]))
     end
   end
 
   context 'with a numeric String subclass' do
-    it 'treats it as a bitmask' do
-      expect(type.cast(Class.new(String).new('5'))).to(eq(%i[admin author]))
+    it 'treats it as an unknown name' do
+      expect(type.cast(Class.new(String).new('5'))).to(eq(%w[5]))
     end
   end
 

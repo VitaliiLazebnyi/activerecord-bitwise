@@ -88,6 +88,23 @@ module ActiveRecord
         layout.mapping.to_h { |key, _position| [method_name(key), Flag.new(column_name, key)] }
       end
 
+      # The names of the instance-level atomic methods: `add_<singular>!`, `remove_<singular>!` and their
+      # `<column>` aliases (the same names when the column name is already singular).
+      # @return [Array<String>]
+      sig { returns(T::Array[String]) }
+      def atomic_methods
+        column = column_name.to_s
+        names = %w[add remove].product([column.singularize, column].uniq)
+        names.map { |operation, target| "#{operation}_#{target}!" }
+      end
+
+      # The names of the class methods generated for the column: the atomic updates and the scopes.
+      # @return [Array<String>]
+      sig { returns(T::Array[String]) }
+      def class_methods
+        %w[add_%s! remove_%s! with_%s with_any_%s with_exact_%s without_%s].map { |name| format(name, column_name) }
+      end
+
       # The attribute type of the column.
       # @return [ActiveRecord::Bitwise::Type]
       sig { returns(Type) }

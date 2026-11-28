@@ -65,6 +65,14 @@ rescue LoadError
         sig { void }
         def decorate; end
 
+        # Stub for asking whether another DSL compiler runs: none does where Tapioca is not loaded.
+        # @param _compiler_name [String]
+        # @return [Boolean]
+        sig { params(_compiler_name: String).returns(T::Boolean) }
+        def compiler_enabled?(_compiler_name)
+          false
+        end
+
         # Stub for creating a method parameter: describes it as [kind, name, type].
         # @param name [String]
         # @param type [String]
@@ -199,9 +207,19 @@ module Tapioca
           FLAGS = 'T::Array[T.any(Symbol, String)]'
           public_constant :FLAGS
 
-          # The splat of flag names that most generated methods take.
-          VALUES = Param.new(kind: :rest, name: 'values', type: NAME)
+          # The Sorbet type of what the column setter accepts: flag names, one flag name, a raw Integer bitmask
+          # or nil.
+          ASSIGNABLE = T.let("T.nilable(T.any(Integer, Symbol, String, #{FLAGS}))".freeze, String)
+          public_constant :ASSIGNABLE
+
+          # The splat the atomic methods take: flag names, also as arrays of flag names.
+          VALUES = Param.new(kind: :rest, name: 'values', type: "T.any(Symbol, String, #{FLAGS})")
           public_constant :VALUES
+
+          # The splat the scopes take: what the column setter accepts (nil, 0 and an empty array select the
+          # records without any flag).
+          CONDITIONS = Param.new(kind: :rest, name: 'values', type: ASSIGNABLE)
+          public_constant :CONDITIONS
 
           # The signature of `bitwise_schema`.
           # @return [Signature]
@@ -217,11 +235,20 @@ module Tapioca
 
           # The signatures of all methods generated for one column.
           # @param declaration [ActiveRecord::Bitwise::Declaration]
+          # @param relation [String] The Sorbet type of the relation the scopes return, as RBI source.
           # @return [Array<Signature>]
-          sig { params(declaration: ActiveRecord::Bitwise::Declaration).returns(T::Array[Signature]) }
-          def self.column(declaration)
+          sig do
+            params(declaration: ActiveRecord::Bitwise::Declaration, relation: String).returns(T::Array[Signature])
+          end
+          def self.column(declaration, relation)
             column = declaration.column_name.to_s
-            [*accessors(column), *flags(declaration), *instance_atomic(column), *class_atomic(column), *scopes(column)]
+            [
+              *accessors(column),
+              *flags(declaration),
+              *instance_atomic(declaration),
+              *class_atomic(column),
+              *scopes(column, relation)
+            ]
           end
 
           # The getter and setter of the column.
@@ -229,22 +256,24 @@ module Tapioca
           # @return [Array<Signature>]
           sig { params(column: String).returns(T::Array[Signature]) }
           def self.accessors(column)
-            [Signature.new(name: column, return_type: FLAGS), setter(column, FLAGS, FLAGS)]
+            [Signature.new(name: column, return_type: FLAGS), setter(column, ASSIGNABLE)]
           end
           private_class_method :accessors
 
-          # The signature of a setter: it takes one value, named +val+.
+          # The signature of a setter: it takes one value, named +val+, and an assignment evaluates to that
+          # value, whatever the attribute reads afterwards.
           # @param name [String] The attribute name, without the trailing "=".
           # @param type [String] The Sorbet type of the value.
-          # @param return_type [String] The Sorbet return type.
           # @return [Signature]
-          sig { params(name: String, type: String, return_type: String).returns(Signature) }
-          def self.setter(name, type, return_type)
-            Signature.new(name: "#{name}=", return_type:, parameters: [Param.new(kind: :param, name: 'val', type:)])
+          sig { params(name: String, type: String).returns(Signature) }
+          def self.setter(name, type)
+            parameters = [Param.new(kind: :param, name: 'val', type:)]
+            Signature.new(name: "#{name}=", return_type: type, parameters:)
           end
           private_class_method :setter
 
-          # The `flag?`, `flag=` and `flag!` methods of every flag.
+          # The `flag?`, `flag=` and `flag!` methods of every flag. The setter casts its value like an ActiveModel
+          # boolean attribute, so what a form submits ("1", "0", "", nil) is assignable.
           # @param declaration [ActiveRecord::Bitwise::Declaration]
           # @return [Array<Signature>]
           sig { params(declaration: ActiveRecord::Bitwise::Declaration).returns(T::Array[Signature]) }
@@ -252,27 +281,24 @@ module Tapioca
             declaration.flags.keys.flat_map do |name|
               [
                 Signature.new(name: "#{name}?", return_type: 'T::Boolean'),
-                setter(name, 'T::Boolean', 'T::Boolean'),
+                setter(name, 'T.nilable(T.any(T::Boolean, Integer, String, Symbol))'),
                 Signature.new(name: "#{name}!", return_type: 'TrueClass')
               ]
             end
           end
           private_class_method :flags
 
-          # The instance-level atomic methods.
-          # @param column [String] The column name.
+          # The instance-level atomic methods (each name once, also when the column name is already singular).
+          # @param declaration [ActiveRecord::Bitwise::Declaration]
           # @return [Array<Signature>]
-          sig { params(column: String).returns(T::Array[Signature]) }
-          def self.instance_atomic(column)
-            singular = column.singularize
-            names = %w[add remove].product([singular, column])
-            names.map! do |operation, name|
-              Signature.new(name: "#{operation}_#{name}!", return_type: 'void', parameters: [VALUES])
-            end
+          sig { params(declaration: ActiveRecord::Bitwise::Declaration).returns(T::Array[Signature]) }
+          def self.instance_atomic(declaration)
+            declaration.atomic_methods.map { |name| Signature.new(name:, return_type: 'void', parameters: [VALUES]) }
           end
           private_class_method :instance_atomic
 
-          # The class-level atomic methods.
+          # The class-level atomic methods. They return the number of updated rows, or nil when there was nothing
+          # to update (no record or no known flag).
           # @param column [String] The column name.
           # @return [Array<Signature>]
           sig { params(column: String).returns(T::Array[Signature]) }
@@ -281,7 +307,7 @@ module Tapioca
             %w[add remove].map do |operation|
               Signature.new(
                 name: "#{operation}_#{column}!",
-                return_type: 'void',
+                return_type: 'T.nilable(Integer)',
                 parameters: [VALUES, records],
                 receiver: :class
               )
@@ -291,14 +317,15 @@ module Tapioca
 
           # The four scopes of the column.
           # @param column [String] The column name.
+          # @param relation [String] The Sorbet type of the relation the scopes return, as RBI source.
           # @return [Array<Signature>]
-          sig { params(column: String).returns(T::Array[Signature]) }
-          def self.scopes(column)
+          sig { params(column: String, relation: String).returns(T::Array[Signature]) }
+          def self.scopes(column, relation)
             %w[with_ with_any_ with_exact_ without_].map do |prefix|
               Signature.new(
                 name: "#{prefix}#{column}",
-                return_type: 'ActiveRecord::Relation',
-                parameters: [VALUES],
+                return_type: relation,
+                parameters: [CONDITIONS],
                 receiver: :class
               )
             end
@@ -320,12 +347,25 @@ module Tapioca
         sig { override.void }
         def decorate
           declare([Signatures.schema])
+          relation = relation_type
           constant.bitwise_definitions.each do |column, definition|
-            declare(Signatures.column(ActiveRecord::Bitwise::Declaration.from(column, definition)))
+            declare(Signatures.column(ActiveRecord::Bitwise::Declaration.from(column, definition), relation))
           end
         end
 
         private
+
+        # The Sorbet type of the relation the generated scopes return. Tapioca's ActiveRecordRelations compiler
+        # declares a relation class of its own for every model that is not abstract; it knows the model and the
+        # scopes of the model, so a scope call can be chained and yields records of the model. Where that
+        # compiler does not run, the scopes return a plain relation.
+        # @return [String]
+        sig { returns(String) }
+        def relation_type
+          return 'ActiveRecord::Relation' unless compiler_enabled?('ActiveRecordRelations')
+
+          constant.abstract_class? ? 'ActiveRecord::Relation' : 'PrivateRelation'
+        end
 
         # Declares +signatures+ on the model.
         # @param signatures [Array<Signature>]

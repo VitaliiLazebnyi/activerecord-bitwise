@@ -32,36 +32,34 @@ module ActiveRecord
         super(Conditions.assignments(klass, updates))
       end
 
-      # Intercepts where to transparently serialize bitwise flag arrays into their
-      # integer bitmask (exact-match semantics, like Rails' native enum). This keeps
-      # ordinary ActiveRecord idioms (`where`, `find_by`, uniqueness validators)
-      # working instead of raising.
+      protected
+
+      # Intercepts the one method every hash condition passes through (`where`, `where!`, `where.not`,
+      # `find_by`, `exists?`, `having`, ...) to serialize bitwise flag arrays into their integer bitmask
+      # (exact-match semantics, like Rails' native enum), also inside nested hashes
+      # (`users: { roles: [...] }`) and behind dotted keys (`'users.roles' => [...]`).
       # @note Use the generated `with_*`/`without_*` scopes for subset/superset matching;
       #   a hash condition matches the exact bitmask only.
-      # @param args [Array<Object>] The conditions.
-      # @return [ActiveRecord::Relation, ActiveRecord::QueryMethods::WhereChain]
-      sig { params(args: Object).returns(T.any(ActiveRecord::Relation, ActiveRecord::QueryMethods::WhereChain)) }
-      def where(*args)
-        args = Conditions.arguments(klass, args)
-        super
+      # @raise [UnknownValueError] When a flag is missing from the mapping.
+      # @param opts [Object] The conditions: a Hash, strong parameters, SQL or an Arel node.
+      # @param rest [Array<Object>] The bind values of SQL conditions (ActiveRecord ignores them after a Hash).
+      # @return [ActiveRecord::Relation::WhereClause]
+      sig { params(opts: Object, rest: T::Array[Object]).returns(ActiveRecord::Relation::WhereClause) }
+      def build_where_clause(opts, rest = [])
+        conditions = sanitize_forbidden_attributes(opts)
+        return super unless conditions.is_a?(Hash)
+
+        super(Conditions.serialize(klass, conditions) { |table| lookup_table_klass_from_join_dependencies(table) })
       end
-    end
 
-    # Prepended to ActiveRecord::QueryMethods::WhereChain to serialize negated
-    # bitwise hash conditions the same way as RelationExtension#where.
-    module WhereChainExtension
-      extend T::Sig
-      extend T::Helpers
-
-      requires_ancestor { ActiveRecord::QueryMethods::WhereChain }
-
-      # Intercepts not to transparently serialize bitwise flag arrays.
-      # @param args [Array<Object>] The conditions.
-      # @return [ActiveRecord::Relation]
-      sig { params(args: Object).returns(ActiveRecord::Relation) }
-      def not(*args)
-        args = Conditions.arguments(instance_variable_get(:@scope).klass, args)
-        super
+      # Builds the conditions of `having` like those of `where`. (ActiveRecord aliases the two methods, and an
+      # alias keeps pointing at ActiveRecord's own implementation, past the override above.)
+      # @param opts [Object] The conditions.
+      # @param rest [Array<Object>] The bind values of SQL conditions.
+      # @return [ActiveRecord::Relation::WhereClause]
+      sig { params(opts: Object, rest: T::Array[Object]).returns(ActiveRecord::Relation::WhereClause) }
+      def build_having_clause(opts, rest)
+        build_where_clause(opts, rest)
       end
     end
   end

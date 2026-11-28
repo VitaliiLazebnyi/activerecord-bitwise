@@ -27,11 +27,13 @@ module ActiveRecord
       include FlagAccess
 
       # Validates (lazily, on first initialization) that every bitwise column is an
-      # integer column whose byte limit can hold the highest mapped bit position.
+      # integer column whose byte limit can hold the highest mapped bit position. Once every column of the
+      # model is validated, instantiating a record only reads their flags.
       # @return [void]
       sig { void }
       def _validate_bitwise_column_type_and_bounds
-        ColumnValidation.new(self.class).call
+        model = self.class
+        ColumnValidation.new(model).call unless ColumnValidation.done?(model)
       end
     end
   end

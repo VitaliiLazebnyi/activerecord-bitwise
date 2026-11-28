@@ -1,0 +1,22 @@
+# frozen_string_literal: true
+
+# Copyright (c) 2026 VitaliiLazebnyi
+
+# The bundle of the Tapioca fixture application. `rake tapioca_dsl` copies the application to a temporary
+# directory and resolves this bundle there, like a user's bundle (and like CI resolves the bundles of gemfiles/),
+# so the check runs against the newest Rails, Sorbet and Tapioca the gem allows.
+source 'https://rubygems.org'
+
+# The gem under test, from this checkout (script/tapioca_dsl.rb names it when the application is copied).
+gem 'activerecord-bitwise', path: ENV.fetch('ACTIVERECORD_BITWISE_PATH', File.expand_path('../..', __dir__))
+
+# Tapioca aborts on pending migrations through Rails whenever it compiles an ActiveRecord model, so the
+# application is a Rails application; it loads the ActiveRecord railtie only.
+gem 'railties'
+# The database of the application.
+gem 'sqlite3'
+
+# The static type checker.
+gem 'sorbet'
+# Generates the RBIs of the gems (`tapioca gem`) and runs the DSL compiler the gem ships (`tapioca dsl`).
+gem 'tapioca', require: false

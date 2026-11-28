@@ -39,12 +39,11 @@ RSpec.describe(ActiveRecord::Bitwise::InstanceMethods, '#write_attribute') do
       expect(raw_value(ghosted)).to(eq(0b1_0100))
     end
 
-    it 'adopts a raw bitmask marker given as a numeric String' do
-      record = plant_raw_value(model.create!, 0b1)
-      record.write_attribute(:roles, with_raw_marker([:admin], '17'))
-      record.save!
+    it 'ignores the raw bitmask marker of the assigned array and keeps the unmapped bits of the record' do
+      ghosted.write_attribute(:roles, with_raw_marker([:admin], 0b10_0000_0001))
+      ghosted.save!
 
-      expect(raw_value(record)).to(eq(0b1_0001))
+      expect(raw_value(ghosted)).to(eq(0b1_0001))
     end
 
     it 'rejects more than 100 flags' do

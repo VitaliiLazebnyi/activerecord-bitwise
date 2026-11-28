@@ -123,7 +123,7 @@ module ActiveRecord
           Redefinition.release(singleton_class, name)
           define_singleton_method(name) do |values, records|
             plan = atomic.plan(values, records)
-            plan && where(id: plan.ids).update_all(plan.assignment(connection))
+            plan && AtomicUpdate.rows(self, plan.ids).update_all(plan.assignment(connection))
           end
           private_class_method(name)
         end

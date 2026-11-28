@@ -58,16 +58,19 @@ jobs:
         run: "gem build activerecord-bitwise.gemspec --strict"
       - name: "Verify the built gem is signed (fails without a certificate chain)"
         run: "gem spec \"activerecord-bitwise-${VERSION}.gem\" cert_chain | grep -q 'BEGIN CERTIFICATE'"
+      # Pinned to the v2.1.0 release SHA (credential-handling step; never track a mutable ref here).
+      - uses: "rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a"  # v2.1.0
+      - name: "Publish to RubyGems"
+        run: "gem push \"activerecord-bitwise-${VERSION}.gem\""
+      # After the push, never before it: a release on GitHub must not exist for a gem RubyGems does not serve.
+      # When this step fails, the gem is published; create the release by hand (a re-run would stop at the push,
+      # because RubyGems refuses a version it already has).
       - env:
           GH_TOKEN: "${{ github.token }}"
         name: "Create the GitHub release"
         run: |
           gem_file="activerecord-bitwise-${VERSION}.gem"
           gh release create "${GITHUB_REF_NAME}" "${gem_file}" --title "${GITHUB_REF_NAME}" --generate-notes
-      # Pinned to the v2.1.0 release SHA (credential-handling step; never track a mutable ref here).
-      - uses: "rubygems/configure-rubygems-credentials@dc5a8d8553e6ee01fc26761a49e99e733d17954a"  # v2.1.0
-      - name: "Publish to RubyGems"
-        run: "gem push \"activerecord-bitwise-${VERSION}.gem\""
     timeout-minutes: 20
 
   # Gate the release on the full verification suite so that a broken tagged commit can never ship.
@@ -106,8 +109,10 @@ jobs:
           RUBYOPT: "-W:deprecated"
         name: "Install the locked gems"
         run: "bundle install --jobs 4 --retry 3"
-      - name: "Every Ruby gate (the default Rake task), the outdated check and mutation testing"
-        run: "bundle exec rake default outdated mutant"
+      # The outdated check is not part of this gate: it fails whenever any gem, action, image or tool has a newer
+      # release, which must not block a fix release. It runs in CI on every pull request and on a schedule.
+      - name: "Every Ruby gate (the default Rake task) and mutation testing"
+        run: "bundle exec rake default mutant"
     timeout-minutes: 120
 
   warning-gate:

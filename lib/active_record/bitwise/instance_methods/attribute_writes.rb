@@ -59,8 +59,9 @@ module ActiveRecord
         end
 
         # Casts +value+ and synchronizes the raw bitmask cache:
-        # * arrays carrying a raw marker (e.g. cast from an Integer) update the cache;
-        # * plain arrays are stamped with the currently cached raw bitmask;
+        # * an Integer is the new raw bitmask, verbatim (it updates the cache);
+        # * flag names are stamped with the currently cached raw bitmask, so the unmapped bits of this record
+        #   stay, whatever marker the assigned array carries (it may come from another record);
         # * nil clears the cached raw bitmask (assigning nil intentionally drops ghost bits).
         # @param column_name [Symbol]
         # @param typecaster [ActiveRecord::Bitwise::Type]
@@ -68,11 +69,8 @@ module ActiveRecord
         # @return [Array<Symbol, String>, nil] The value to store in the attribute set.
         sig { params(column_name: Symbol, typecaster: Type, value: T.nilable(Object)).returns(T.nilable(Types::Flags)) }
         def _bitwise_prepare_value(column_name, typecaster, value)
-          current = _bitwise_hydrate_raw_cache(column_name)
-          casted = typecaster.cast(value)
-          return _bitwise_forget(column_name) unless casted
-
-          RawMask.stamped?(casted) ? _bitwise_adopt(column_name, casted) : RawMask.stamp(casted.dup, current)
+          stamped = _bitwise_stamp(column_name, typecaster, value)
+          stamped ? _bitwise_adopt(column_name, stamped) : _bitwise_forget(column_name)
         end
 
         # Intercepts update_columns (and therefore update_column) so the write is
@@ -83,6 +81,8 @@ module ActiveRecord
         sig { params(attrs: T::Hash[Types::Name, T.nilable(Object)]).returns(T.nilable(Object)) }
         def update_columns(attrs)
           types = _bitwise_types(attrs.keys)
+          # Nothing of the record changes before ActiveRecord has written: when it refuses (a new or destroyed
+          # record, a readonly attribute, a database error), the raw cache and the pending changes are intact.
           result = super(attrs.merge(_bitwise_stamped(attrs, types)))
           types.each { |key, type| _bitwise_refresh(key.to_sym, type) }
           result
@@ -130,7 +130,34 @@ module ActiveRecord
             .returns(T::Hash[Types::Name, T.nilable(Object)])
         end
         def _bitwise_stamped(attrs, types)
-          types.to_h { |key, type| [key, _bitwise_prepare_value(key.to_sym, type, attrs.fetch(key))] }
+          types.to_h { |key, type| [key, _bitwise_stamp(key.to_sym, type, attrs.fetch(key))] }
+        end
+
+        # The value to store for +input+, stamped with the raw bitmask it stands for. Nothing of the record
+        # changes (apart from reading the raw bitmask into the cache).
+        # @param column [Symbol]
+        # @param type [ActiveRecord::Bitwise::Type]
+        # @param input [Object, nil] The assigned value.
+        # @return [Array<Symbol, String>, nil] Nil when nil is assigned to a column that allows NULL.
+        sig { params(column: Symbol, type: Type, input: Object).returns(T.nilable(Types::Flags)) }
+        def _bitwise_stamp(column, type, input)
+          current = _bitwise_hydrate_raw_cache(column)
+          storable = _bitwise_storable(column, input)
+          casted = type.cast(storable)
+          return casted if storable.instance_of?(Integer) || !casted
+
+          RawMask.stamp(casted.dup, current)
+        end
+
+        # What is assigned in place of +input+: 0 (no flags, no unmapped bits) for nil when the column is
+        # NOT NULL, because NULL cannot be stored there; otherwise +input+.
+        # @param column [Symbol]
+        # @param input [Object, nil] The assigned value.
+        # @return [Object, nil]
+        sig { params(column: Symbol, input: Object).returns(Object) }
+        def _bitwise_storable(column, input)
+          nullable = !(input in nil) || self.class.columns_hash.fetch(column.to_s).null
+          nullable ? input : 0
         end
 
         # Re-reads the raw bitmask of +column+ after a direct write.
@@ -151,14 +178,15 @@ module ActiveRecord
           nil
         end
 
-        # Takes over the raw bitmask that +casted+ carries.
+        # Takes over the raw bitmask that +casted+ carries: the Integer that was assigned, or the bitmask the
+        # cache already holds (then nothing changes).
         # @param column_name [Symbol]
         # @param casted [Array<Symbol, String>] A flag array carrying a raw marker.
         # @return [Array<Symbol, String>] +casted+.
         sig { params(column_name: Symbol, casted: Types::Flags).returns(Types::Flags) }
         def _bitwise_adopt(column_name, casted)
           cache = _bitwise_raw_cache
-          new_raw = _bitwise_coerce_raw(RawMask.read(casted))
+          new_raw = RawMask.mask_of(casted)
           # An integer assignment can change only unmapped bits, leaving the flag
           # array equal to the old one; force dirty tracking so the raw value is
           # actually persisted on save.
@@ -173,8 +201,7 @@ module ActiveRecord
         sig { params(column: Symbol).void }
         def _bitwise_detach(column)
           _bitwise_raw_cache[column] = 0
-          value = read_attribute(column)
-          write_attribute(column, Array.new(value)) if value in Array
+          write_attribute(column, read_attribute(column))
         end
       end
     end

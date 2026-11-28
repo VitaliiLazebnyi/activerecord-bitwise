@@ -1,0 +1,8 @@
+---
+# The same throwaway SQLite file in every environment.
+default: &default
+  adapter: "sqlite3"
+  database: "db/tapioca_app.sqlite3"
+development: *default
+test: *default
+...

@@ -99,6 +99,15 @@ module ActiveRecord
         @layout.mask(flags)
       end
 
+      # The bitmask that +value+ spells in a query condition when it is a bare numeric String that is not
+      # itself a flag name (`where(roles: '5')`). Assignments do not read Strings as bitmasks, see {#cast}.
+      # @param value [Object] A condition value.
+      # @return [Integer, nil] Nil for anything else.
+      sig { params(value: Object).returns(T.nilable(Integer)) }
+      def decimal(value)
+        @layout.bitmask(value)
+      end
+
       # Deserializes a database integer value into an array of symbols or strings.
       # A database NULL deserializes to an empty array; the configured default is
       # applied only to new records (via the attribute API), never resurrected for
@@ -145,9 +154,9 @@ module ActiveRecord
           raise(ArgumentError, "cannot cast #{value} to a bitwise flag array for column #{column_name}")
         end
 
-        # A bare numeric string (e.g. from a raw SQLite read) is a bitmask, not a flag name.
-        bitmask = @layout.bitmask(value)
-        bitmask ? deserialize(bitmask) : @layout.flags(value)
+        # A bare numeric String is a name like any other (an unknown one, unless a flag is called that): only
+        # an Integer is a raw bitmask. What the database returns is read by #deserialize, not here.
+        @layout.flags(value)
       end
 
       # Decodes +value+ the way {#deserialize} does, without the recursion guard.

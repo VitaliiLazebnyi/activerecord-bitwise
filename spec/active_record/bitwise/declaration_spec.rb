@@ -39,6 +39,26 @@ RSpec.describe(ActiveRecord::Bitwise::Declaration) do
     end
   end
 
+  describe '#atomic_methods' do
+    it 'names the singular methods and their column aliases' do
+      expect(declaration.atomic_methods).to(eq(%w[add_role! add_roles! remove_role! remove_roles!]))
+    end
+
+    it 'names each method once when the column name is already singular' do
+      singular = described_class.new(ActiveRecord::Bitwise::Layout.new('status', { admin: 0 }), options)
+
+      expect(singular.atomic_methods).to(eq(%w[add_status! remove_status!]))
+    end
+  end
+
+  describe '#class_methods' do
+    it 'names the class-level atomic methods and the scopes' do
+      expect(declaration.class_methods).to(
+        eq(%w[add_roles! remove_roles! with_roles with_any_roles with_exact_roles without_roles])
+      )
+    end
+  end
+
   describe '#method_name' do
     it 'wraps the key in the prefix and suffix' do
       expect(declaration.method_name(:admin)).to(eq('can_admin_now'))

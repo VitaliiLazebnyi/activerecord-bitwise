@@ -393,7 +393,7 @@ RSpec.describe('README examples') do
     end
   end
 
-  describe 'Hash Conditions (where, find_by)' do
+  describe 'Hash Conditions (where, find_by, exists?)' do
     let!(:admin) { user_class.create!(roles: [:admin]) }
     let!(:both)  { user_class.create!(roles: %i[admin author]) }
     let(:column) { qualified_column(user_class)                }
@@ -418,8 +418,20 @@ RSpec.describe('README examples') do
       expect(user_class.where(roles: %i[admin author]).to_sql).to(include("#{column} = 5"))
     end
 
+    it 'finds exactly admin with find_by(roles: :admin)' do
+      expect(user_class.find_by(roles: :admin)).to(eq(admin))
+    end
+
+    it 'answers exists?(roles: %i[admin author]) for the exact bitmask 5' do
+      expect(user_class.exists?(roles: %i[admin author])).to(be(true))
+    end
+
     it 'passes raw integers through untouched' do
       expect(user_class.where(roles: 5)).to(contain_exactly(both))
+    end
+
+    it 'leaves ranges to ActiveRecord' do
+      expect(user_class.where(roles: 1..5)).to(contain_exactly(admin, both))
     end
 
     it 'raises UnknownValueError for unknown flag values' do

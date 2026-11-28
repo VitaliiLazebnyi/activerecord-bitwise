@@ -5,6 +5,7 @@
 
 require 'active_record'
 require 'active_record/bitwise/collisions'
+require 'active_record/bitwise/conditions'
 require 'active_record/bitwise/declaration'
 require 'active_record/bitwise/definitions'
 require 'active_record/bitwise/errors'
@@ -85,6 +86,17 @@ module ActiveRecord
         bitwise_definitions.dig(col.to_sym, :mapping).dup
       end
 
+      # Finds the first record matching the conditions, like ActiveRecord. Conditions on a bitwise column are
+      # resolved through the relation, where flag names become their exact bitmask and an unknown flag raises;
+      # ActiveRecord's cached statement for class-level +find_by+ would bind the value as it is.
+      # @param args [Array<Object>] The conditions.
+      # @raise [UnknownValueError] When a flag is missing from the mapping.
+      # @return [ActiveRecord::Base, nil]
+      sig { params(args: Object).returns(T.nilable(ActiveRecord::Base)) }
+      def find_by(*args)
+        Conditions.bitwise?(self, args.first) ? all.find_by(*args) : super
+      end
+
       # Gives every subclass its own deep copy of the bitwise definitions so a
       # subclass (or a spec) mutating its configuration can never leak state into
       # the parent class or into sibling subclasses.
@@ -118,13 +130,13 @@ module ActiveRecord
       # Checks the generated method names, records the definition and registers the attribute type.
       # @param declaration [ActiveRecord::Bitwise::Declaration]
       # @raise [ArgumentError] On a collision with core ActiveRecord::Base methods.
-      # @raise [ConfigurationError] On a collision with another bitwise column or a database column.
+      # @raise [ConfigurationError] On a collision with another bitwise column, a database column or a method
+      #   the model already defines.
       # @return [void]
       sig { params(declaration: Declaration).void }
       def _bitwise_declare(declaration)
         column = declaration.column
-        taken = Collisions::Taken.for(bitwise_definitions, _bitwise_attribute_names, column)
-        generated = Collisions.new(declaration, taken).generated_methods
+        generated = Collisions.for(self, declaration, _bitwise_attribute_names).generated_methods
         self.bitwise_definitions = bitwise_definitions.merge(column => declaration.definition(generated))
         attribute(declaration.column_name, declaration.type, default: declaration.defaults)
       end

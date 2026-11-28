@@ -3,7 +3,8 @@
 
 # Copyright (c) 2026 VitaliiLazebnyi
 
-RSpec.describe(ActiveRecord::Bitwise::WhereChainExtension, '#not') do
+# Negated hash conditions (+where.not+) are built by the same method as the positive ones.
+RSpec.describe(ActiveRecord::Bitwise::RelationExtension, '#build_where_clause') do
   include_context 'with scope fixtures'
 
   let(:decisions) do

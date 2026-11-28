@@ -22,9 +22,9 @@ RSpec.describe('Integer bitmasks outside the signed 64-bit range') do
   end
 
   context 'when assigning a numeric String of that size' do
-    it 'raises ActiveModel::RangeError on save' do
+    it 'is an unknown flag name, which the validator reports, not a bitmask' do
       expect { model.create!(roles: too_large.to_s) }
-        .to(raise_error(ActiveModel::RangeError))
+        .to(raise_error(ActiveRecord::RecordInvalid, "Validation failed: Roles contains invalid values: #{too_large}"))
     end
   end
 
