@@ -5,13 +5,13 @@
 
 require 'active_record'
 require 'active_record/bitwise/collisions'
-require 'active_record/bitwise/conditions'
 require 'active_record/bitwise/declaration'
 require 'active_record/bitwise/definitions'
 require 'active_record/bitwise/errors'
 require 'active_record/bitwise/instance_methods'
 require 'active_record/bitwise/layout'
 require 'active_record/bitwise/mapping'
+require 'active_record/bitwise/model/finders'
 require 'active_record/bitwise/model/generated_methods'
 require 'active_record/bitwise/model/scopes'
 require 'active_record/bitwise/options'
@@ -86,17 +86,6 @@ module ActiveRecord
         bitwise_definitions.dig(col.to_sym, :mapping).dup
       end
 
-      # Finds the first record matching the conditions, like ActiveRecord. Conditions on a bitwise column are
-      # resolved through the relation, where flag names become their exact bitmask and an unknown flag raises;
-      # ActiveRecord's cached statement for class-level +find_by+ would bind the value as it is.
-      # @param args [Array<Object>] The conditions.
-      # @raise [UnknownValueError] When a flag is missing from the mapping.
-      # @return [ActiveRecord::Base, nil]
-      sig { params(args: Object).returns(T.nilable(ActiveRecord::Base)) }
-      def find_by(*args)
-        Conditions.bitwise?(self, args.first) ? all.find_by(*args) : super
-      end
-
       # Gives every subclass its own deep copy of the bitwise definitions so a
       # subclass (or a spec) mutating its configuration can never leak state into
       # the parent class or into sibling subclasses.
@@ -163,13 +152,14 @@ module ActiveRecord
         []
       end
 
-      # Registers instance behavior and callbacks exactly once per inheritance tree.
+      # Registers instance behavior, the class-level finder and callbacks exactly once per inheritance tree.
       # @return [void]
       sig { void }
       def _bitwise_install_instance_methods
         return if include?(InstanceMethods)
 
         include(InstanceMethods)
+        extend(Finders)
 
         after_initialize(:_validate_bitwise_column_type_and_bounds)
         after_save(:_reset_bitwise_raw_value_caches)

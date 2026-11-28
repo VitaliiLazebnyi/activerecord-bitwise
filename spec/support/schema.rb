@@ -11,6 +11,7 @@ ActiveRecord::Schema.define do
   create_table :users, force: true, comment: 'The canonical bitwise model of the suite' do |t|
     t.string(:type, comment: 'Single-table inheritance')
     t.string(:name, comment: 'A plain attribute')
+    t.integer(:manager_id, comment: 'Another user, for a join of the table with itself')
     t.integer(:roles, default: 0, null: true, comment: 'Bitwise: admin, editor, author, subscriber')
     t.integer(:permissions, default: 0, null: true, comment: 'Bitwise: read, manage')
     t.integer(:legacy_roles, default: 0, null: false, comment: 'Bitwise, declared with an Array mapping')

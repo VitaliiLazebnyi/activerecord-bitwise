@@ -245,15 +245,62 @@ module ActiveRecord
         changes.empty? ? hash : hash.merge(changes)
       end
 
+      # The conditions of a relation with their bitwise values serialized (see {serialize}): a hash, or a hash at
+      # the head of an Array, which ActiveRecord 7.2 and newer unpack into a hash condition
+      # (`where([{ roles: [...] }])`). Anything else (SQL, an Arel node) is returned as it is.
+      # @param klass [Class] The model class of the relation.
+      # @param conditions [Object] The first argument of `where`, after strong parameters became a Hash.
+      # @param tables [Proc, nil] Finds the model of a joined table by its name (see {Rewrite::Tables}).
+      # @raise [UnknownValueError] When a flag is missing from the mapping.
+      # @return [Object]
+      sig do
+        params(klass: Types::ModelClass, conditions: Object, tables: T.nilable(Rewrite::Tables)).returns(Object)
+      end
+      def self.rewrite(klass, conditions, &tables)
+        case conditions
+        when Hash then serialize(klass, conditions, &tables)
+        when Array then listed(klass, conditions, &tables)
+        else conditions
+        end
+      end
+
+      # The Array form of the conditions, with the hash at its head serialized.
+      # @param klass [Class] The model class of the relation.
+      # @param list [Array] The conditions and their bind values.
+      # @param tables [Proc, nil] Finds the model of a joined table by its name.
+      # @return [Array] +list+ itself unless it starts with a hash.
+      sig do
+        params(klass: Types::ModelClass, list: T::Array[Object], tables: T.nilable(Rewrite::Tables))
+          .returns(T::Array[Object])
+      end
+      def self.listed(klass, list, &tables)
+        head, *binds = list
+        head.is_a?(Hash) ? [serialize(klass, head, &tables), *binds] : list
+      end
+      private_class_method :listed
+
+      # Whether no entry of +hash+ can need rewriting, known without looking at any column type: the model
+      # declares no bitwise column, and no entry leads to another model (a nested hash, a dotted key). This is
+      # the case of every query on a model that does not use the gem, which then costs one pass over the keys.
+      # @param klass [Class] The model class of the relation.
+      # @param hash [Hash] The conditions.
+      # @return [Boolean]
+      sig { params(klass: Types::ModelClass, hash: Types::Params).returns(T::Boolean) }
+      def self.plain?(klass, hash)
+        klass.bitwise_definitions.empty? && hash.none? { |key, value| value.is_a?(Hash) || key.to_s.include?('.') }
+      end
+
       # Whether +conditions+ is a hash with a key that names a bitwise column of +klass+ (or an alias of one).
-      # @param klass [Class] The model class. (Declared +T.untyped+: {Model#find_by} passes +self+, which
-      #   Sorbet types as the module, not as the model class that extends it.)
+      # @param klass [Class] The model class. (Declared +T.untyped+: {Model::Finders#find_by} passes +self+,
+      #   which Sorbet types as the module, not as the model class that extends it.)
       # @param conditions [Object] The first argument of a finder.
       # @return [Boolean]
       sig { params(klass: T.untyped, conditions: Object).returns(T::Boolean) }
       def self.bitwise?(klass, conditions)
+        return false unless conditions.is_a?(Hash)
+
         rewrite = Rewrite.new(klass, nil)
-        conditions.is_a?(Hash) && conditions.each_key.any? { |key| rewrite.type_of(key.to_s) }
+        conditions.each_key.any? { |key| rewrite.type_of(key.to_s) }
       end
 
       # Rewrites the bitwise values of an `update_all` assignments hash into SQL expressions that keep

@@ -47,6 +47,22 @@ module ModelFactory
     model
   end
 
+  # Declares +new_name+ as an attribute alias of the bitwise column +old_name+ the way that works on every supported
+  # ActiveRecord: the model gets the reader of the alias as a method of its own (the getter of the gem under a second
+  # name), then the alias. ActiveRecord 7.1
+  # deprecates an alias whose target has a hand-written reader (here the getter of the gem) unless the model has
+  # that method, and from 7.2 the reader ActiveRecord generates for an alias reads the attribute without going
+  # through the getter.
+  # @param model [Class] the model class
+  # @param new_name [Symbol] the alias
+  # @param old_name [Symbol] the bitwise column
+  # @return [void]
+  sig { params(model: T.class_of(ActiveRecord::Base), new_name: Symbol, old_name: Symbol).void }
+  def alias_with_reader(model, new_name, old_name)
+    model.define_method(new_name, model.instance_method(old_name))
+    model.alias_attribute(new_name, old_name)
+  end
+
   # Builds a plain (non ActiveRecord) ActiveModel class whose +roles+ attribute is
   # validated with the bitwise validator.
   # @return [Class]

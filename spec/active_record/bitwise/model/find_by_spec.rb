@@ -78,6 +78,15 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '.find_by') do
     expect(model).not_to(have_received(:all))
   end
 
+  it 'hands the relation the conditions as they were given' do
+    relation = model.all
+    allow(model).to(receive(:all).and_return(relation))
+    allow(relation).to(receive(:find_by).and_call_original)
+    model.find_by({ roles: 5 })
+
+    expect(relation).to(have_received(:find_by).with({ roles: 5 }))
+  end
+
   it 'leaves SQL conditions to ActiveRecord' do
     named = model.create!(name: 'Ada')
 
@@ -91,8 +100,24 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '.find_by') do
     expect(plain.find_by(name: 'Ada')).to(eq(row))
   end
 
+  it 'leaves the finder of a model without bitwise columns to ActiveRecord' do
+    expect(build_model.method(:find_by).owner).to(be(ActiveRecord::Core::ClassMethods))
+  end
+
+  it 'leaves the finder of ActiveRecord::Base to ActiveRecord' do
+    expect(ActiveRecord::Base.method(:find_by).owner).to(be(ActiveRecord::Core::ClassMethods))
+  end
+
+  it 'gives a model its finder with the first bitwise column' do
+    expect(model.method(:find_by).owner).to(be(ActiveRecord::Bitwise::Model::Finders))
+  end
+
+  it 'gives the subclasses of a model with a bitwise column the same finder' do
+    expect(build_model(parent: model).method(:find_by).owner).to(be(ActiveRecord::Bitwise::Model::Finders))
+  end
+
   context 'with an attribute alias of the bitwise column' do
-    before { model.alias_attribute(:duties, :roles) }
+    before { alias_with_reader(model, :duties, :roles) }
 
     it 'finds the record by a scalar value' do
       expect(model.find_by(duties: :admin)).to(eq(fixtures[:admin]))

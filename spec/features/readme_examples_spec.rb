@@ -330,6 +330,21 @@ RSpec.describe('README examples') do
       expect(record.roles).to(eq(%i[admin author]))
     end
 
+    context 'with a composite primary key' do
+      let(:membership) { build_model('memberships', name: 'Membership') { bitwise :flags, { low: 0, high: 1 } } }
+      let!(:rows)      do
+        [[1, 2], [2, 1]].map do |group, member|
+          membership.create!(group_id: group, member_id: member)
+        end
+      end
+
+      it 'takes one key as a list of keys' do
+        membership.add_flags!(:high, records: [[1, 2]])
+
+        expect(rows.map { |row| row.reload.flags }).to(eq([%i[high], []]))
+      end
+    end
+
     it 'raises ActiveRecordError for a new record' do
       expect { user.add_role!(:admin) }
         .to(raise_error(ActiveRecord::ActiveRecordError, /new record/))
@@ -437,6 +452,54 @@ RSpec.describe('README examples') do
     it 'raises UnknownValueError for unknown flag values' do
       expect { user_class.where(roles: [:typo]) }
         .to(raise_error(ActiveRecord::Bitwise::UnknownValueError))
+    end
+
+    # ActiveRecord 7.1 has no hash conditions in an Array: it fails on them, with or without the gem.
+    it 'matches the exact bitmask for a hash wrapped in an Array, from ActiveRecord 7.2' do
+      expected = ActiveRecord.version >= Gem::Version.new('7.2') ? [both] : NoMethodError
+
+      expect(outcome_of { user_class.where([{ roles: %i[admin author] }]).to_a }).to(eq(expected))
+    end
+  end
+
+  describe 'Hash Conditions on a table that is joined to itself' do
+    let(:team_class) do
+      build_model('users', name: 'User') do
+        bitwise :roles, { admin: 0, editor: 1, author: 2, subscriber: 3 }
+        belongs_to :manager, anonymous_class: self, optional: true, inverse_of: false
+      end
+    end
+    let(:roles) { team_class.connection.quote_column_name('roles') }
+
+    it 'resolves the name of the association' do
+      sql = team_class.joins(:manager).where(manager: { roles: %i[admin editor] }).to_sql
+
+      expect(sql).to(end_with(".#{roles} = 3"))
+    end
+
+    it 'compares the flag names as strings under the alias ActiveRecord gives the table' do
+      sql = team_class.joins(:manager).where(managers_users: { roles: %i[admin editor] }).to_sql
+
+      expect(sql).to(end_with(".#{roles} IN ('admin', 'editor')").and(include('managers_users')))
+    end
+  end
+
+  describe 'Hash Conditions under an alias_attribute that has its reader' do
+    let(:aliased_class) do
+      build_model('users', name: 'User') { bitwise :roles, { admin: 0, editor: 1, author: 2, subscriber: 3 } }
+    end
+
+    before { alias_with_reader(aliased_class, :duties, :roles) }
+
+    it 'matches the exact bitmask under the alias' do
+      both = aliased_class.create!(roles: %i[admin author])
+      aliased_class.create!(roles: [:admin])
+
+      expect(aliased_class.where(duties: %i[admin author])).to(contain_exactly(both))
+    end
+
+    it 'assigns and reads the flags under the alias' do
+      expect(aliased_class.new(duties: %i[admin editor]).duties).to(eq(%i[admin editor]))
     end
   end
 

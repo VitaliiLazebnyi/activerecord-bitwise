@@ -75,7 +75,11 @@ RSpec.describe(ActiveRecord::Bitwise::RelationExtension, '#build_where_clause') 
   end
 
   context 'with an attribute alias of the bitwise column' do
-    before { model.alias_attribute(:duties, :roles) }
+    before { alias_with_reader(model, :duties, :roles) }
+
+    it 'reads the flags through the reader of the alias' do
+      expect(fixtures.fetch(:both).duties).to(eq(%i[admin author]))
+    end
 
     it 'matches the exact bitmask' do
       expect(names_in.call(model.where(duties: %i[admin author]))).to(eq(%i[both]))

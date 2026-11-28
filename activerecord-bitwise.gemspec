@@ -40,10 +40,14 @@ Gem::Specification.new do |spec|
 
   # ActiveRecord 7.1 is the oldest release the gem actually loads and passes its
   # suite against (older releases fail to resolve alongside the required Ruby
-  # 3.3+ / sqlite3 2.x toolchain). The < 9 ceiling exists because the gem
-  # patches ActiveRecord internals (Relation#update_all/#where) and must be
-  # re-verified per major release.
-  spec.add_dependency('activerecord', '>= 7.1', '< 9')
+  # 3.3+ / sqlite3 2.x toolchain). The ceiling is the newest minor the suite runs
+  # against (8.1): the gem overrides methods that are not public API
+  # (Relation#build_where_clause and #build_having_clause), and a minor release
+  # may change what they do without changing their name (7.2 began to unpack an
+  # Array there). ActiveRecord::Bitwise::Compatibility checks at load that they
+  # exist; only the suite can tell that they still behave, so every new minor is
+  # admitted here after it has passed.
+  spec.add_dependency('activerecord', '>= 7.1', '< 8.2')
   spec.add_dependency('sorbet-runtime', '~> 0.6')
 
   # Test suite.

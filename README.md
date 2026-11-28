@@ -8,7 +8,10 @@ This is useful for `roles`, `permissions`, `preferences`, or `features` mappings
 multiple states concurrently, without requiring junction tables (`has_and_belongs_to_many`) or unstructured JSON/array
 column types.
 
-It supports **Ruby 3.3+** and **ActiveRecord 7.1+** (up to, and tested against, the 8.x series).
+It supports **Ruby 3.3+** and **ActiveRecord 7.1 to 8.1**, every minor release of which the suite runs against. The
+gem overrides ActiveRecord methods that are not public API, so a newer minor is admitted by a release of the gem
+once the suite has passed on it; on an ActiveRecord that no longer has those methods the gem refuses to load
+(`ActiveRecord::Bitwise::NotSupportedError`) rather than query with the wrong values.
 
 ## Installation
 
@@ -232,7 +235,10 @@ database. They address the row by the primary key of the model (whatever it is c
 ignore the default scope of the model, so a record that the default scope hides is updated like any other. Calling
 them on a new (unsaved) record raises `ActiveRecord::ActiveRecordError`; when the row no longer exists they raise
 `ActiveRecord::RecordNotFound` and leave the record as it was. The class-level methods (`User.add_roles!`) are
-ordinary queries on the model: they respect its default scope and return the number of updated rows. For columns
+ordinary queries on the model: they respect its default scope and return the number of updated rows. Their
+`records:` are records or primary key values; on a model with a composite primary key, one key is written as a
+list of keys (`records: [[tenant_id, id]]`), because ActiveRecord reads a flat `[tenant_id, id]` as two keys. For
+columns
 whose name is already singular
 (e.g. `:status`), only `add_status!`/`remove_status!` are generated. Note that
 if an *enclosing* transaction is rolled back after the call, the in-memory
@@ -298,10 +304,33 @@ Post.joins(:user).where(users: { roles: %i[admin author] }) # => WHERE users.rol
 ```
 
 Every hash condition is covered, whichever method it goes through (`where`, `where!`, `where.not`, `find_by`,
-`find_by!`, `exists?`, `having`, `find_or_create_by`, ...), also under an `alias_attribute` name and behind a dotted key
-(a `"users.roles"` key is the same as the nested hash above). A nested or dotted key is resolved to a model the way
-ActiveRecord resolves it: an association of the model, the model's own table, or a table the relation joins. In a hash
+`find_by!`, `exists?`, `having`, `find_or_create_by`, ...), also under an `alias_attribute` name, behind a dotted key
+(a `"users.roles"` key is the same as the nested hash above) and wrapped in an Array (`where([{ roles: [...] }])`,
+which ActiveRecord takes as a hash condition from 7.2). A nested or dotted key is resolved to a model the way
+ActiveRecord resolves it: an association of the model, the model's own table, or a table the relation joins. A joined
+table is known under its real name or the name of the association, not under the alias ActiveRecord gives it when
+a table is joined twice (`User.joins(:manager).where(managers_users: { roles: [...] })`): ActiveRecord finds no model
+for an alias, so the flag names are compared as strings; write `where(manager: { roles: [...] })`. In a hash
 condition (and only there) a numeric String such as `"5"` is read as the bitmask to compare with.
+
+For an `alias_attribute` of a bitwise column, write the reader of the alias in the model too:
+
+```ruby
+class User < ApplicationRecord
+  bitwise :roles, { admin: 0, editor: 1, author: 2 }
+  alias_attribute :duties, :roles
+
+  def duties = roles
+end
+```
+
+Conditions and assignments understand the alias without it. The reader is what ActiveRecord itself asks for:
+ActiveRecord 7.1 prints a deprecation for an alias of an attribute whose reader is not its own (the gem defines the
+reader of a bitwise column), and from 7.2 the reader it generates for the alias reads the attribute without going
+through the reader of the gem.
+
+Models that declare no bitwise column keep ActiveRecord's own `find_by`, and their hash conditions are passed on
+after one look at the keys (only a nested hash or a dotted key can lead to a model with a bitwise column).
 
 Use the `with_*`/`without_*` scopes when you want subset ("has this flag")
 matching rather than an exact bitmask comparison. Unknown flag values in a hash

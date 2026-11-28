@@ -5,6 +5,7 @@
 
 require 'active_record'
 require 'active_record/bitwise/bitwise_validator'
+require 'active_record/bitwise/compatibility'
 require 'active_record/bitwise/conditions'
 require 'active_record/bitwise/errors'
 require 'active_record/bitwise/model'
@@ -41,6 +42,8 @@ module ActiveRecord
 end
 
 ActiveSupport.on_load(:active_record) do
+  # Before the override is prepended: afterwards the relation would answer with the methods of the gem.
+  ActiveRecord::Bitwise::Compatibility.verify!(ActiveRecord::Relation)
   extend ActiveRecord::Bitwise::Model
   ActiveRecord::Relation.prepend(ActiveRecord::Bitwise::RelationExtension)
 end

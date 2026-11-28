@@ -80,6 +80,10 @@ else
   end
 end
 
+# A deprecated ActiveRecord API fails the example that uses it, on every supported ActiveRecord, instead of
+# printing a notice that only the warning gate of CI would see.
+ActiveRecord.deprecator.behavior = :raise
+
 require_relative 'support/schema'
 
 # Flush the WAL into the main database file so per-worker copies (see above) are complete.

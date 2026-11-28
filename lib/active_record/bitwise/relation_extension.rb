@@ -37,7 +37,9 @@ module ActiveRecord
       # Intercepts the one method every hash condition passes through (`where`, `where!`, `where.not`,
       # `find_by`, `exists?`, `having`, ...) to serialize bitwise flag arrays into their integer bitmask
       # (exact-match semantics, like Rails' native enum), also inside nested hashes
-      # (`users: { roles: [...] }`) and behind dotted keys (`'users.roles' => [...]`).
+      # (`users: { roles: [...] }`), behind dotted keys (`'users.roles' => [...]`) and in a hash wrapped in an
+      # Array (`where([{ roles: [...] }])`, a hash condition from ActiveRecord 7.2). A hash that cannot hold a
+      # bitwise value (see {Conditions.plain?}) goes to ActiveRecord untouched.
       # @note Use the generated `with_*`/`without_*` scopes for subset/superset matching;
       #   a hash condition matches the exact bitmask only.
       # @raise [UnknownValueError] When a flag is missing from the mapping.
@@ -46,10 +48,13 @@ module ActiveRecord
       # @return [ActiveRecord::Relation::WhereClause]
       sig { params(opts: Object, rest: T::Array[Object]).returns(ActiveRecord::Relation::WhereClause) }
       def build_where_clause(opts, rest = [])
-        conditions = sanitize_forbidden_attributes(opts)
-        return super unless conditions.is_a?(Hash)
+        return super if opts.is_a?(Hash) && Conditions.plain?(klass, opts)
 
-        super(Conditions.serialize(klass, conditions) { |table| lookup_table_klass_from_join_dependencies(table) })
+        conditions =
+          Conditions.rewrite(klass, sanitize_forbidden_attributes(opts)) do |table|
+            lookup_table_klass_from_join_dependencies(table)
+          end
+        super(conditions, rest)
       end
 
       # Builds the conditions of `having` like those of `where`. (ActiveRecord aliases the two methods, and an
