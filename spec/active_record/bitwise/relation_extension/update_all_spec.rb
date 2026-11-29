@@ -156,7 +156,7 @@ RSpec.describe(ActiveRecord::Bitwise::RelationExtension, '#update_all') do
 
   describe 'generated SQL' do
     it 'keeps the unmapped bits and ORs in the mask' do
-      column = model.connection.quote_column_name('roles')
+      column = qualified_column(model)
       statements = capture_sql { model.where(id: plain.id).update_all(roles: [:admin]) }
 
       expect(statements).to(include(a_string_including("(COALESCE(#{column}, 0) & -16) | 1")))

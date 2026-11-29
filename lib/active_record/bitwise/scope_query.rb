@@ -13,9 +13,9 @@ module ActiveRecord
     # One call of a generated scope. Each method returns the {Clause} to pass to `where`, or nil when the
     # scope selects every record.
     #
-    # @note `with_` and `with_any_` silently drop unrecognized values, matching nothing (+1=0+) only if ALL
-    #   values are invalid. `with_exact_` matches nothing if ANY value is invalid (strict validation).
-    #   `without_` drops unrecognized values and selects every record if none are valid.
+    # @note `with_` and `with_exact_` match nothing (+1=0+) if ANY value is unrecognized: no record has a flag
+    #   that does not exist. `with_any_` drops unrecognized values and matches nothing only if ALL of them are
+    #   unrecognized. `without_` drops unrecognized values and selects every record if none are valid.
     class ScopeQuery
       extend T::Sig
 
@@ -39,8 +39,18 @@ module ActiveRecord
           @column_name = column_name
         end
 
-        # The arguments for `where`. The column is qualified with the table, which keeps the scopes
+        # The SQL with the column reference filled in. The column is qualified with the table, which keeps it
         # unambiguous under joins.
+        # @param adapter [ActiveRecord::ConnectionAdapters::AbstractAdapter] The database connection.
+        # @param table_name [String] The table of the model.
+        # @return [String]
+        sig { params(adapter: ActiveRecord::ConnectionAdapters::AbstractAdapter, table_name: String).returns(String) }
+        def sql(adapter, table_name)
+          column = "#{adapter.quote_table_name(table_name)}.#{adapter.quote_column_name(@column_name)}"
+          @sql.gsub(COLUMN) { column }
+        end
+
+        # The arguments for `where`: the SQL (see {#sql}) and its bound values.
         # @param adapter [ActiveRecord::ConnectionAdapters::AbstractAdapter] The database connection.
         # @param table_name [String] The table of the model.
         # @return [Array<Object>]
@@ -51,8 +61,7 @@ module ActiveRecord
           ).returns(T::Array[Object])
         end
         def arguments(adapter, table_name)
-          column = "#{adapter.quote_table_name(table_name)}.#{adapter.quote_column_name(@column_name)}"
-          [@sql.gsub(COLUMN) { column }, *@binds]
+          [sql(adapter, table_name), *@binds]
         end
       end
 
@@ -83,7 +92,7 @@ module ActiveRecord
         return if @values.empty?
         return no_flags if @cleaned.empty? || @cleaned.include?(0) || @cleaned.include?('0')
 
-        matching("#{Clause::COLUMN} & ? = ?", 2)
+        known? ? clause("#{Clause::COLUMN} & ? = ?", [@layout.mask(@cleaned)] * 2) : none
       end
 
       # Records that have at least one of the flags.
@@ -92,7 +101,7 @@ module ActiveRecord
       def with_any
         return if @cleaned.empty?
 
-        matching("#{Clause::COLUMN} & ? > 0", 1)
+        matching("#{Clause::COLUMN} & ? > 0")
       end
 
       # Records that have exactly the flags (and none else).
@@ -100,9 +109,8 @@ module ActiveRecord
       sig { returns(Clause) }
       def with_exact
         return no_flags if @cleaned.empty?
-        return none unless @cleaned.all? { |value| @layout.mapped?(value) }
 
-        clause("#{Clause::COLUMN} = ?", [@layout.mask(@cleaned)])
+        known? ? clause("#{Clause::COLUMN} = ?", [@layout.mask(@cleaned)]) : none
       end
 
       # Records that have none of the flags.
@@ -116,6 +124,13 @@ module ActiveRecord
       end
 
       private
+
+      # Whether every given value names a mapped flag.
+      # @return [Boolean]
+      sig { returns(T::Boolean) }
+      def known?
+        @cleaned.all? { |value| @layout.mapped?(value) }
+      end
 
       # A condition on the column.
       # @param sql [String] The SQL, with {Clause::COLUMN} where the column is referenced.
@@ -141,13 +156,12 @@ module ActiveRecord
       end
 
       # The condition built from the mask of the recognized flags, or nothing matches when there are none.
-      # @param sql [String] The SQL, with one placeholder per copy of the mask.
-      # @param copies [Integer] How often the mask is bound.
+      # @param sql [String] The SQL, with one placeholder for the mask.
       # @return [ActiveRecord::Bitwise::ScopeQuery::Clause]
-      sig { params(sql: String, copies: Integer).returns(Clause) }
-      def matching(sql, copies)
+      sig { params(sql: String).returns(Clause) }
+      def matching(sql)
         mask = @layout.mask(@cleaned)
-        mask.zero? ? none : clause(sql, [mask] * copies)
+        mask.zero? ? none : clause(sql, [mask])
       end
     end
   end

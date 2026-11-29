@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs, locally, every check the CI workflows run on a pull request, with the same tools, versions and settings:
 #   - the Ruby gates (`bundle exec rake`: RSpec with 100% line and branch coverage, the original suite, RuboCop,
-#     the suppression scan, Sorbet, YARD, Reek, Flay, Flog, Debride, bundler-audit, the strict gem build),
+#     the suppression scan, Sorbet, the Tapioca DSL compiler in its fixture application, YARD, Reek, Flay, Flog,
+#     Debride, bundler-audit, the strict gem build),
 #     the outdated-gem check and mutation testing (`rake outdated mutant`);
 #   - the linters of every other file type, installed from tools/requirements.txt (hash-pinned) into tmp/lint:
 #     actionlint (with ShellCheck on every `run:` block), zizmor, ShellCheck, shfmt, yamllint, taplo, rumdl, typos

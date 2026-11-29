@@ -330,6 +330,21 @@ RSpec.describe('README examples') do
       expect(record.roles).to(eq(%i[admin author]))
     end
 
+    context 'with a composite primary key' do
+      let(:membership) { build_model('memberships', name: 'Membership') { bitwise :flags, { low: 0, high: 1 } } }
+      let!(:rows)      do
+        [[1, 2], [2, 1]].map do |group, member|
+          membership.create!(group_id: group, member_id: member)
+        end
+      end
+
+      it 'takes one key as a list of keys' do
+        membership.add_flags!(:high, records: [[1, 2]])
+
+        expect(rows.map { |row| row.reload.flags }).to(eq([%i[high], []]))
+      end
+    end
+
     it 'raises ActiveRecordError for a new record' do
       expect { user.add_role!(:admin) }
         .to(raise_error(ActiveRecord::ActiveRecordError, /new record/))
@@ -393,7 +408,7 @@ RSpec.describe('README examples') do
     end
   end
 
-  describe 'Hash Conditions (where, find_by)' do
+  describe 'Hash Conditions (where, find_by, exists?)' do
     let!(:admin) { user_class.create!(roles: [:admin]) }
     let!(:both)  { user_class.create!(roles: %i[admin author]) }
     let(:column) { qualified_column(user_class)                }
@@ -418,13 +433,73 @@ RSpec.describe('README examples') do
       expect(user_class.where(roles: %i[admin author]).to_sql).to(include("#{column} = 5"))
     end
 
+    it 'finds exactly admin with find_by(roles: :admin)' do
+      expect(user_class.find_by(roles: :admin)).to(eq(admin))
+    end
+
+    it 'answers exists?(roles: %i[admin author]) for the exact bitmask 5' do
+      expect(user_class.exists?(roles: %i[admin author])).to(be(true))
+    end
+
     it 'passes raw integers through untouched' do
       expect(user_class.where(roles: 5)).to(contain_exactly(both))
+    end
+
+    it 'leaves ranges to ActiveRecord' do
+      expect(user_class.where(roles: 1..5)).to(contain_exactly(admin, both))
     end
 
     it 'raises UnknownValueError for unknown flag values' do
       expect { user_class.where(roles: [:typo]) }
         .to(raise_error(ActiveRecord::Bitwise::UnknownValueError))
+    end
+
+    # ActiveRecord 7.1 has no hash conditions in an Array: it fails on them, with or without the gem.
+    it 'matches the exact bitmask for a hash wrapped in an Array, from ActiveRecord 7.2' do
+      expected = ActiveRecord.version >= Gem::Version.new('7.2') ? [both] : NoMethodError
+
+      expect(outcome_of { user_class.where([{ roles: %i[admin author] }]).to_a }).to(eq(expected))
+    end
+  end
+
+  describe 'Hash Conditions on a table that is joined to itself' do
+    let(:team_class) do
+      build_model('users', name: 'User') do
+        bitwise :roles, { admin: 0, editor: 1, author: 2, subscriber: 3 }
+        belongs_to :manager, anonymous_class: self, optional: true, inverse_of: false
+      end
+    end
+    let(:roles) { team_class.connection.quote_column_name('roles') }
+
+    it 'resolves the name of the association' do
+      sql = team_class.joins(:manager).where(manager: { roles: %i[admin editor] }).to_sql
+
+      expect(sql).to(end_with(".#{roles} = 3"))
+    end
+
+    it 'compares the flag names as strings under the alias ActiveRecord gives the table' do
+      sql = team_class.joins(:manager).where(managers_users: { roles: %i[admin editor] }).to_sql
+
+      expect(sql).to(end_with(".#{roles} IN ('admin', 'editor')").and(include('managers_users')))
+    end
+  end
+
+  describe 'Hash Conditions under an alias_attribute that has its reader' do
+    let(:aliased_class) do
+      build_model('users', name: 'User') { bitwise :roles, { admin: 0, editor: 1, author: 2, subscriber: 3 } }
+    end
+
+    before { alias_with_reader(aliased_class, :duties, :roles) }
+
+    it 'matches the exact bitmask under the alias' do
+      both = aliased_class.create!(roles: %i[admin author])
+      aliased_class.create!(roles: [:admin])
+
+      expect(aliased_class.where(duties: %i[admin author])).to(contain_exactly(both))
+    end
+
+    it 'assigns and reads the flags under the alias' do
+      expect(aliased_class.new(duties: %i[admin editor]).duties).to(eq(%i[admin editor]))
     end
   end
 

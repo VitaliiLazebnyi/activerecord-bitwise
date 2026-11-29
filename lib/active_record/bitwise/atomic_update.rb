@@ -49,6 +49,20 @@ module ActiveRecord
         end
       end
 
+      # The rows of +model+ with the given primary keys (a composite key is an Array per row).
+      # @param model [Class] The model class. (Declared +T.untyped+: the generated class methods pass +self+,
+      #   which Sorbet types as the module that defines them, not as the model class.)
+      # @param ids [Array<Object>] The primary keys.
+      # @raise [ActiveRecord::UnknownPrimaryKey] When the model has no primary key.
+      # @return [ActiveRecord::Relation]
+      sig { params(model: T.untyped, ids: T::Array[Object]).returns(ActiveRecord::Relation) }
+      def self.rows(model, ids)
+        key = model.primary_key
+        raise(UnknownPrimaryKey, model) unless key
+
+        model.where(key => ids)
+      end
+
       # The primary key of +record+, or +record+ itself when it is not a record. Any object whose class has a
       # public +id+ method counts as a record.
       # @param record [Object] A record or a primary key. (Declared +T.untyped+: records are duck-typed, any

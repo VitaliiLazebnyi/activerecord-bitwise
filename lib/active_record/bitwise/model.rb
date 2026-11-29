@@ -11,6 +11,7 @@ require 'active_record/bitwise/errors'
 require 'active_record/bitwise/instance_methods'
 require 'active_record/bitwise/layout'
 require 'active_record/bitwise/mapping'
+require 'active_record/bitwise/model/finders'
 require 'active_record/bitwise/model/generated_methods'
 require 'active_record/bitwise/model/scopes'
 require 'active_record/bitwise/options'
@@ -118,13 +119,13 @@ module ActiveRecord
       # Checks the generated method names, records the definition and registers the attribute type.
       # @param declaration [ActiveRecord::Bitwise::Declaration]
       # @raise [ArgumentError] On a collision with core ActiveRecord::Base methods.
-      # @raise [ConfigurationError] On a collision with another bitwise column or a database column.
+      # @raise [ConfigurationError] On a collision with another bitwise column, a database column or a method
+      #   the model already defines.
       # @return [void]
       sig { params(declaration: Declaration).void }
       def _bitwise_declare(declaration)
         column = declaration.column
-        taken = Collisions::Taken.for(bitwise_definitions, _bitwise_attribute_names, column)
-        generated = Collisions.new(declaration, taken).generated_methods
+        generated = Collisions.for(self, declaration, _bitwise_attribute_names).generated_methods
         self.bitwise_definitions = bitwise_definitions.merge(column => declaration.definition(generated))
         attribute(declaration.column_name, declaration.type, default: declaration.defaults)
       end
@@ -151,13 +152,14 @@ module ActiveRecord
         []
       end
 
-      # Registers instance behavior and callbacks exactly once per inheritance tree.
+      # Registers instance behavior, the class-level finder and callbacks exactly once per inheritance tree.
       # @return [void]
       sig { void }
       def _bitwise_install_instance_methods
         return if include?(InstanceMethods)
 
         include(InstanceMethods)
+        extend(Finders)
 
         after_initialize(:_validate_bitwise_column_type_and_bounds)
         after_save(:_reset_bitwise_raw_value_caches)

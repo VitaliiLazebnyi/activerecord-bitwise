@@ -4,6 +4,7 @@
 # Copyright (c) 2026 VitaliiLazebnyi
 
 require 'active_record'
+require 'active_record/bitwise/collisions'
 require 'active_record/bitwise/declaration'
 require 'active_record/bitwise/mapping'
 require 'active_record/bitwise/types'
@@ -29,6 +30,14 @@ module ActiveRecord
         DEFAULT_CAPACITY = 31
         private_constant :DEFAULT_CAPACITY
 
+        # Whether nothing is left to validate: every bitwise column of +model+ is flagged as validated.
+        # @param model [Class] The model class.
+        # @return [Boolean]
+        sig { params(model: Types::ModelClass).returns(T::Boolean) }
+        def self.done?(model)
+          model.bitwise_definitions.each_value.all? { |config| config.fetch(:validated) }
+        end
+
         # Creates the column check of +model+.
         # @param model [Class] The model class that declared the bitwise columns.
         sig { params(model: Types::ModelClass).void }
@@ -40,6 +49,7 @@ module ActiveRecord
         # Columns of a missing table or a connection that is not usable stay unvalidated and are checked
         # again on the next call.
         # @raise [ArgumentError] When a column is not an integer column or too small for its mapping.
+        # @raise [ConfigurationError] When a flag would shadow a database column.
         # @return [void]
         sig { void }
         def call
@@ -79,13 +89,34 @@ module ActiveRecord
         def verify(column, config)
           return unless @model.connection.active? && @model.table_exists?
 
+          verify_fit(column, Mapping.highest_position(config.fetch(:mapping)), byte_limit(column))
+          verify_names(Declaration.from(column, config))
+          config[:validated] = true
+        end
+
+        # The byte limit of the integer database column behind +column+ (4 when it reports none).
+        # @param column [Symbol]
+        # @raise [ArgumentError] When there is no such integer column.
+        # @return [Integer]
+        sig { params(column: Symbol).returns(Integer) }
+        def byte_limit(column)
           database_column = @model.columns_hash[column.to_s]
           unless database_column&.type == :integer
             raise(ArgumentError, "Bitwise column #{column} must be an integer database column")
           end
 
-          verify_fit(column, Mapping.highest_position(config.fetch(:mapping)), database_column.limit || 4)
-          config[:validated] = true
+          database_column.limit || 4
+        end
+
+        # Repeats the method-name checks of the declaration against the columns the table really has. At
+        # declaration the table may not have been readable (no database while the class is loaded), and
+        # then a flag named like a column was accepted.
+        # @param declaration [ActiveRecord::Bitwise::Declaration] The declaration of the column.
+        # @raise [ConfigurationError] When a flag would shadow a database column.
+        # @return [void]
+        sig { params(declaration: Declaration).void }
+        def verify_names(declaration)
+          Collisions.for(@model, declaration, @model.column_names).generated_methods
         end
 
         # Checks that the highest bit position of a mapping fits the column.

@@ -7,8 +7,8 @@
 # Runs the ORIGINAL spec files of this gem (as they were on `main` before the test and
 # refactoring pass) against the current `lib/`, to prove that behavior did not change.
 # Every example of the original suite must pass; there is no list of tolerated failures. The only
-# edits made to the original files are the corrected 3-byte column capacity and the SimpleCov changes
-# described below.
+# edits made to the original files are the corrected 3-byte column capacity, the corrected cast of a numeric
+# String and the SimpleCov changes described below.
 
 require 'fileutils'
 require 'json'
@@ -53,6 +53,27 @@ CORRECTED_LIMIT_THREE.each do |before, after|
   text.sub!(before, after) || abort("the original suite no longer contains the limit-3 assertion:\n#{before}")
 end
 File.write(original_spec, text)
+
+# The other deliberate difference: the original suite pins that `Type#cast` reads a bare numeric String as a raw
+# bitmask (`cast('5')` like `cast(5)`). `cast` is the path of user input, so a request value such as
+# `roles: "255"` set every flag and the unmapped bits and passed the validator. A numeric String is now a name
+# like any other (an unknown one, which the validator reports); only an Integer is a raw bitmask. The assertions
+# of that one example are updated, nothing else changes.
+CORRECTED_NUMERIC_STRING = T.let(
+  {
+    "it 'treats a bare numeric string like the equivalent integer bitmask' do\n      " \
+      "expect(type.cast('5')).to eq(type.cast(5))\n      expect(type.cast('5')).to eq(%i[admin author])" =>
+      "it 'treats a bare numeric string as an unknown name, unlike the equivalent integer bitmask' do\n      " \
+      "expect(type.cast('5')).not_to eq(type.cast(5))\n      expect(type.cast('5')).to eq(%w[5])"
+  }.freeze,
+  T::Hash[String, String]
+)
+regression_spec = File.join(work, 'spec', 'activerecord_bitwise_regression_spec.rb')
+regressions = File.read(regression_spec)
+CORRECTED_NUMERIC_STRING.each do |before, after|
+  regressions.sub!(before, after) || abort("the original suite no longer contains the numeric String cast:\n#{before}")
+end
+File.write(regression_spec, regressions)
 
 # The second deliberate difference concerns the original spec_helper's SimpleCov block, which targets the
 # current SimpleCov differently from this release: it calls the renamed `add_filter` (deprecated, and it

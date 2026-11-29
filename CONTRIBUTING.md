@@ -32,9 +32,10 @@ runs:
 | `rake rubocop`                | every cop of RuboCop and its plugins, `rubocop-ai` included (`.rubocop.yml` explains each one that is off)      |
 | `rake suppressions`           | no inline suppression or todo file of any tool (`script/forbidden_suppressions.sh`)                             |
 | `rake typecheck`              | Tapioca (the optional `:typecheck` group) generates the gem RBIs, then `srb tc` reports no error                |
+| `rake tapioca_dsl`            | the Tapioca compiler of the gem, run by `tapioca dsl` in `fixtures/tapioca_app` (see below)                     |
 | `rake yard`                   | YARD without a warning, every object (private ones included) documented with a written description              |
 | `rake reek flay flog debride` | no code smell, no duplication (default Flay mass), no method above a Flog score of 20, no dead method           |
-| `rake audit`                  | bundler-audit: no locked gem with a known vulnerability                                                         |
+| `rake audit`                  | bundler-audit: no locked gem with a known vulnerability (both committed lockfiles)                              |
 | `rake package`                | `gem build --strict`, then the gem installs and loads from a clean `GEM_HOME`                                   |
 | `rake outdated`               | gems, actions, images, Rubies, linters and binaries at their newest release, except the documented holds        |
 | `rake mutant`                 | mutation testing: every mutation is killed (`.mutant.yml`)                                                      |
@@ -44,7 +45,17 @@ runs:
 | `lychee`, `typos`, `ec`       | every link and anchor of the Markdown files, spelling, `.editorconfig`                                          |
 | `gitleaks`                    | no secret in the history                                                                                        |
 
-Mutant parses the code with the `parser` gem, which only has a grammar for Ruby 3.3; run it on Ruby 3.3.13 (CI
+`rake tapioca_dsl` (`script/tapioca_dsl.rb`) copies the Rails application of `fixtures/tapioca_app` to a temporary
+directory and installs its bundle exactly as `fixtures/tapioca_app/Gemfile.lock` pins it (the gem from the checkout, and
+the locked Rails, Sorbet and Tapioca; this needs the network unless the gems are installed). The lockfile is committed
+so that the gate, which is part of the release gate, is reproducible; `rake outdated` and Dependabot keep it at the
+newest releases, and `rake audit` checks it. After a change to the gemspec (a dependency, the version), refresh both
+lockfiles: `bundle install` and `BUNDLE_GEMFILE=fixtures/tapioca_app/Gemfile bundle lock`. `tapioca gem` and
+`tapioca dsl` generate the RBIs, `srb tc` checks `app/usage/account_usage.rb` against them and must report an error on
+every call of `rejected/account_misuse.rb`, and `script/runtime_check.rb` runs the calls. A change to a generated
+method, or to the compiler, belongs in those three files as well as in the specs.
+
+Mutant parses the code with the `parser` gem, which only has a grammar for Ruby 3.3; run it on Ruby 3.3.14 (CI
 does) to avoid the `parser/current` warning. Mutation runs are slow: while iterating, run one subject at a time,
 e.g. `bundle exec mutant run 'ActiveRecord::Bitwise::Layout*'`.
 

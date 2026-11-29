@@ -16,7 +16,7 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '.with_roles') do
       [%w[admin author], %i[both three]],
       [%i[admin admin], %i[admin both three]],
       [%i[admin author subscriber], %i[three]],
-      [%i[admin bogus], %i[admin both three]],
+      [%i[admin bogus], []],
       [[:bogus], []],
       [%w[bogus other], []],
       [[], %i[none admin author both three]],
@@ -105,6 +105,10 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '.with_roles') do
 
     it 'tests for zero when no flag is given' do
       expect(model.with_roles([]).to_sql).to(include("(#{column} = 0 OR #{column} IS NULL)"))
+    end
+
+    it 'matches nothing when any flag is unknown' do
+      expect(model.with_roles(:admin, :bogus).to_sql).to(include('1=0'))
     end
 
     it 'matches nothing when every flag is unknown' do

@@ -8,7 +8,10 @@ This is useful for `roles`, `permissions`, `preferences`, or `features` mappings
 multiple states concurrently, without requiring junction tables (`has_and_belongs_to_many`) or unstructured JSON/array
 column types.
 
-It supports **Ruby 3.3+** and **ActiveRecord 7.1+** (up to, and tested against, the 8.x series).
+It supports **Ruby 3.3+** and **ActiveRecord 7.1 to 8.1**, every minor release of which the suite runs against. The
+gem overrides ActiveRecord methods that are not public API, so a newer minor is admitted by a release of the gem
+once the suite has passed on it; on an ActiveRecord that no longer has those methods the gem refuses to load
+(`ActiveRecord::Bitwise::NotSupportedError`) rather than query with the wrong values.
 
 ## Installation
 
@@ -99,7 +102,13 @@ The mapping is validated at class-definition time. The following all raise
 - duplicate keys;
 - defaults that are not present in the mapping;
 - generated accessor methods that would collide with another bitwise column's
-  accessors or shadow a real database column (use `prefix:`/`suffix:` to disambiguate).
+  accessors or shadow a real database column (use `prefix:`/`suffix:` to disambiguate);
+- generated methods (flag accessors, atomic methods, scopes) that the model already has: one written in the model,
+  a parent or a concern before the `bitwise` line, or one that `enum` generated. Nothing is replaced silently.
+  Declaring the same column again replaces the methods of its earlier declaration.
+
+When the table cannot be read while the class is loaded (no database during boot or asset precompilation), the
+check against the database columns runs when the first record is instantiated instead.
 
 ### Prefix and Suffix Options
 
@@ -144,7 +153,13 @@ All ordinary write paths — the generated setter, `write_attribute`,
 `user[:roles] = ...`, `update_column`, and relation-level `update_all` — go
 through the same serialization and all of them preserve unmapped ("forgotten")
 bits. Assigning an Integer overwrites the raw bitmask verbatim, and assigning
-`0` or `nil` intentionally clears unmapped bits as well.
+`0` or `nil` intentionally clears unmapped bits as well (`nil` is saved as `NULL` when the column allows it, and as `0`
+on a `NOT NULL` column).
+
+Only an Integer is a raw bitmask. A numeric String such as `"255"` is a flag name like any other, an unknown one
+unless a flag is called that, so a value that arrives from a request can never set bits by number. The unmapped bits
+always stay those of the record itself: assigning the flags read from another record (`b.roles = a.roles`) copies
+the flags, not the other record's unmapped bits.
 
 ### Form Helpers & Strong Parameters
 
@@ -216,8 +231,15 @@ user.remove_role!(:author)
 
 Instance-level atomic methods (`add_role!`, `remove_role!`) run inside a
 transaction with a row lock, then refresh the in-memory attribute from the
-database. Calling them on a new (unsaved) record raises
-`ActiveRecord::ActiveRecordError`. For columns whose name is already singular
+database. They address the row by the primary key of the model (whatever it is called, composite keys included) and
+ignore the default scope of the model, so a record that the default scope hides is updated like any other. Calling
+them on a new (unsaved) record raises `ActiveRecord::ActiveRecordError`; when the row no longer exists they raise
+`ActiveRecord::RecordNotFound` and leave the record as it was. The class-level methods (`User.add_roles!`) are
+ordinary queries on the model: they respect its default scope and return the number of updated rows. Their
+`records:` are records or primary key values; on a model with a composite primary key, one key is written as a
+list of keys (`records: [[tenant_id, id]]`), because ActiveRecord reads a flat `[tenant_id, id]` as two keys. For
+columns
+whose name is already singular
 (e.g. `:status`), only `add_status!`/`remove_status!` are generated. Note that
 if an *enclosing* transaction is rolled back after the call, the in-memory
 attribute keeps the applied value (like `update_column`); call `reload` to
@@ -247,17 +269,68 @@ User.with_exact_roles(:admin)
 User.without_roles(:moderator)
 ```
 
-### Hash Conditions (`where`, `find_by`)
+Each scope reads unknown and blank arguments in its own way:
+
+| Call                                                 | Result                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------------ |
+| `with_roles(:admin, :typo)`                          | no record: nothing has a flag that does not exist            |
+| `with_exact_roles(:admin, :typo)`                    | no record                                                    |
+| `with_any_roles(:admin, :typo)`                      | the admins: unknown names are dropped (no record if all are) |
+| `without_roles(:admin, :typo)`                       | everyone but the admins: unknown names are dropped           |
+| `with_roles`, `with_any_roles`, `without_roles`      | every record (no condition)                                  |
+| `with_roles(nil)`, `with_roles([])`, `with_roles(0)` | the records without any flag                                 |
+| `with_exact_roles`, `with_exact_roles(nil)`          | the records without any flag                                 |
+| `with_any_roles(nil)`, `without_roles(nil)`          | every record (no condition)                                  |
+
+Check a value that comes from a request before passing it to `with_roles`: a missing parameter (`nil`) selects the
+records without any flag.
+
+### Hash Conditions (`where`, `find_by`, `exists?`)
 
 Bitwise values inside hash conditions are transparently serialized to their
 integer bitmask with **exact-match** semantics (like Rails' native `enum`):
 
 ```ruby
-User.where(roles: [:admin])          # => WHERE roles = 1  (exactly admin, nothing else)
-User.where.not(roles: [:admin])      # => WHERE roles != 1
+User.where(roles: [:admin])           # => WHERE roles = 1  (exactly admin, nothing else)
+User.where.not(roles: [:admin])       # => WHERE roles != 1
 User.find_by(roles: %i[admin author]) # => WHERE roles = 5
+User.find_by(roles: :admin)           # => WHERE roles = 1
+User.exists?(roles: %i[admin author]) # => WHERE roles = 5
 User.where(roles: 5)                  # raw integers pass through untouched
+User.where(roles: 1..5)               # ranges and subqueries are left to ActiveRecord
+
+# Conditions on a joined table
+Post.joins(:user).where(users: { roles: %i[admin author] }) # => WHERE users.roles = 5
 ```
+
+Every hash condition is covered, whichever method it goes through (`where`, `where!`, `where.not`, `find_by`,
+`find_by!`, `exists?`, `having`, `find_or_create_by`, ...), also under an `alias_attribute` name, behind a dotted key
+(a `"users.roles"` key is the same as the nested hash above) and wrapped in an Array (`where([{ roles: [...] }])`,
+which ActiveRecord takes as a hash condition from 7.2). A nested or dotted key is resolved to a model the way
+ActiveRecord resolves it: an association of the model, the model's own table, or a table the relation joins. A joined
+table is known under its real name or the name of the association, not under the alias ActiveRecord gives it when
+a table is joined twice (`User.joins(:manager).where(managers_users: { roles: [...] })`): ActiveRecord finds no model
+for an alias, so the flag names are compared as strings; write `where(manager: { roles: [...] })`. In a hash
+condition (and only there) a numeric String such as `"5"` is read as the bitmask to compare with.
+
+For an `alias_attribute` of a bitwise column, write the reader of the alias in the model too:
+
+```ruby
+class User < ApplicationRecord
+  bitwise :roles, { admin: 0, editor: 1, author: 2 }
+  alias_attribute :duties, :roles
+
+  def duties = roles
+end
+```
+
+Conditions and assignments understand the alias without it. The reader is what ActiveRecord itself asks for:
+ActiveRecord 7.1 prints a deprecation for an alias of an attribute whose reader is not its own (the gem defines the
+reader of a bitwise column), and from 7.2 the reader it generates for the alias reads the attribute without going
+through the reader of the gem.
+
+Models that declare no bitwise column keep ActiveRecord's own `find_by`, and their hash conditions are passed on
+after one look at the keys (only a nested hash or a dotted key can lead to a model with a bitwise column).
 
 Use the `with_*`/`without_*` scopes when you want subset ("has this flag")
 matching rather than an exact bitmask comparison. Unknown flag values in a hash
@@ -348,7 +421,9 @@ user's privileges.
 ### 5. Background Worker Cache-Drops (Sidekiq/ActiveJob)
 
 **Problem:** The "forgotten bits" protection relies on in-memory state. YAML/JSON background job serializers strip
-unpersisted instance variables, so saving a *dirty, serialized* model inside a worker can drop unmapped legacy bits.
+unpersisted instance variables, so saving a *dirty, serialized* model inside a worker can drop unmapped legacy bits
+(a record that had unsaved flag changes when it was dumped to YAML comes back without them; an unchanged record, and
+any record that went through `Marshal`, keeps them).
 **Developer Mitigation:** Pass primitive IDs (`user_id`) to workers and re-fetch with `User.find(user_id)` inside the
 worker before mutating. **Gem-Level Mitigation:** **None.** Background serializers intentionally flatten state; the gem
 cannot transfer its in-memory markers across process boundaries.
@@ -460,8 +535,9 @@ BUNDLE_GEMFILE=gemfiles/activerecord_7_2.gemfile bundle exec rspec
 ### Static Analysis and Type Checking
 
 Run every check that CI runs on a pull request (the specs, the original suite, RuboCop, the no-suppression
-check, Tapioca and Sorbet, YARD, Reek, Flay, Flog, Debride, bundler-audit, the strict gem build, the outdated
-check, mutation testing, the link check and the linters of every other file type):
+check, Tapioca and Sorbet, the Tapioca DSL compiler in a fixture application, YARD, Reek, Flay, Flog, Debride,
+bundler-audit, the strict gem build, the outdated check, mutation testing, the link check and the linters of every
+other file type):
 
 ```bash
 script/check
@@ -471,6 +547,14 @@ Type checking alone (Tapioca generates the gem RBIs, then Sorbet checks the code
 
 ```bash
 bundle exec rake typecheck
+```
+
+The gem ships a Tapioca DSL compiler (`lib/tapioca/dsl/compilers/activerecord_bitwise.rb`) that declares the
+generated methods of every model for Sorbet; `tapioca dsl` finds it by itself. To run it inside Tapioca, in the
+Rails application of `fixtures/tapioca_app`, and type-check and run calls of every generated method:
+
+```bash
+bundle exec rake tapioca_dsl
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the list of checks and the rules every change must follow.

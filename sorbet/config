@@ -10,6 +10,8 @@ doc/
 .yardoc/
 --ignore
 tmp/
+--ignore
+fixtures/tapioca_app/
 --suppress-payload-superclass-redefinition-for=RDoc::Markup::Heading
 --suppress-payload-superclass-redefinition-for=RDoc::Markup::List
 --suppress-payload-superclass-redefinition-for=RDoc::Markup::ListItem

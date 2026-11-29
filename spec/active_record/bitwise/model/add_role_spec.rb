@@ -110,11 +110,28 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '#add_role!') do
   end
 
   context 'when the row was deleted meanwhile' do
-    it 'reads back no flags, as for a NULL column' do
-      model.where(id: record.id).delete_all
-      record.add_role!(:admin)
+    before { model.where(id: record.id).delete_all }
 
-      expect(record.read_attribute(:roles)).to(eq([]))
+    it 'raises ActiveRecord::RecordNotFound' do
+      expect { record.add_role!(:admin) }
+        .to(raise_error(
+          ActiveRecord::RecordNotFound,
+          "cannot atomically update roles: the row of User #{record.id} no longer exists"
+        ))
+    end
+
+    it 'leaves the flags of the record as they were' do
+      before = record.roles
+      capture_error { record.add_role!(:admin) }
+
+      expect(record.roles).to(eq(before))
+    end
+
+    it 'leaves the pending changes of the record as they were' do
+      record.roles = [:subscriber]
+      capture_error { record.add_role!(:admin) }
+
+      expect(record.changes.symbolize_keys).to(eq(roles: [[:author], [:subscriber]]))
     end
   end
 

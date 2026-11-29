@@ -39,12 +39,11 @@ RSpec.describe(ActiveRecord::Bitwise::Model, '#roles=') do
     end
   end
 
-  context 'with an Integer or numeric String bitmask' do
+  context 'with an Integer bitmask' do
     let(:bitmasks) do
       [
         ['8', 8, [:subscriber]],
         ['0', 0, []],
-        ['5 as a String', '5', %i[admin author]],
         ['a bitmask with unmapped bits', 0b1_0000_0001, [:admin]]
       ]
     end

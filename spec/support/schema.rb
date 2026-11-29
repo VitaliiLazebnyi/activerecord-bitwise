@@ -11,6 +11,7 @@ ActiveRecord::Schema.define do
   create_table :users, force: true, comment: 'The canonical bitwise model of the suite' do |t|
     t.string(:type, comment: 'Single-table inheritance')
     t.string(:name, comment: 'A plain attribute')
+    t.integer(:manager_id, comment: 'Another user, for a join of the table with itself')
     t.integer(:roles, default: 0, null: true, comment: 'Bitwise: admin, editor, author, subscriber')
     t.integer(:permissions, default: 0, null: true, comment: 'Bitwise: read, manage')
     t.integer(:legacy_roles, default: 0, null: false, comment: 'Bitwise, declared with an Array mapping')
@@ -37,6 +38,26 @@ ActiveRecord::Schema.define do
   create_table :etl_records, force: true, comment: 'Imported rows with legacy bitmasks' do |t|
     t.string(:external_id, null: false, comment: 'The id in the source system')
     t.integer(:legacy_flags, default: 0, null: false, comment: 'Bitwise flags written by the source system')
+  end
+
+  create_table :posts, force: true, comment: 'Rows that belong to a user, for joins and nested conditions' do |t|
+    t.integer(:user_id, comment: 'The user the post belongs to')
+    t.string(:title, comment: 'A plain attribute')
+  end
+
+  create_table :keyed_records, primary_key: :code, force: true, comment: 'A primary key that is not id' do |t|
+    t.integer(:flags, default: 0, null: false, comment: 'Bitwise flags')
+    t.boolean(:hidden, default: false, null: false, comment: 'Rows that a default scope leaves out')
+  end
+
+  create_table :memberships, primary_key: %i[group_id member_id], force: true, comment: 'A composite key' do |t|
+    t.integer(:group_id, null: false, comment: 'The first part of the primary key')
+    t.integer(:member_id, null: false, comment: 'The second part of the primary key')
+    t.integer(:flags, default: 0, null: false, comment: 'Bitwise flags')
+  end
+
+  create_table :keyless_records, id: false, force: true, comment: 'A table without a primary key' do |t|
+    t.integer(:flags, default: 0, null: false, comment: 'Bitwise flags')
   end
 
   create_table :singular_models, force: true, comment: 'A model with a singular column name' do |t|

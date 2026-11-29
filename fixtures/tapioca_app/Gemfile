@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+# Copyright (c) 2026 VitaliiLazebnyi
+
+# The bundle of the Tapioca fixture application. Gemfile.lock next to this file pins it, so `rake tapioca_dsl` (a
+# part of the release gate) runs the same Rails, Sorbet and Tapioca on every machine and on every day. The gems
+# carry no version requirement here: the lockfile is kept at the newest releases by `rake outdated` and
+# Dependabot, like the Gemfile.lock of the repository.
+source 'https://rubygems.org'
+
+# The gem under test, from this checkout.
+gem 'activerecord-bitwise', path: '../..'
+
+# Tapioca aborts on pending migrations through Rails whenever it compiles an ActiveRecord model, so the
+# application is a Rails application; it loads the ActiveRecord railtie only.
+gem 'railties'
+# The database of the application.
+gem 'sqlite3'
+
+# The static type checker.
+gem 'sorbet'
+# Generates the RBIs of the gems (`tapioca gem`) and runs the DSL compiler the gem ships (`tapioca dsl`).
+gem 'tapioca', require: false
