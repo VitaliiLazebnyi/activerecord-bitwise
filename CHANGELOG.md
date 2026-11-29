@@ -122,6 +122,7 @@ was finished, not release dates. Nothing listed in them, or here, is installable
   LTS and MySQL latest service images, and the linters zizmor 1.33.1, rumdl 0.3.9 and typos 1.52.2.
 - The pinned Rubies (4.0.9, 3.4.12, 3.3.13) are on the hold list of the outdated check: the required status checks
   of `main` name the patch release ("RSpec (Ruby 4.0.9)"), so the Rubies and the ruleset have to move together.
+  Mutation testing, whose check name carries no version, runs on Ruby 3.3.14, the release parser 3.3.14.0 expects.
 - Quality gate `rake tapioca_dsl` (part of `rake`, a job of its own in CI): the Tapioca compiler runs inside Tapioca,
   in the Rails application of `fixtures/tapioca_app`, next to Tapioca's own ActiveRecord compilers. Sorbet then
   checks code that calls every generated method in every documented form, must refuse a file of wrong calls line

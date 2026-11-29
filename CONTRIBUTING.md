@@ -55,7 +55,7 @@ lockfiles: `bundle install` and `BUNDLE_GEMFILE=fixtures/tapioca_app/Gemfile bun
 every call of `rejected/account_misuse.rb`, and `script/runtime_check.rb` runs the calls. A change to a generated
 method, or to the compiler, belongs in those three files as well as in the specs.
 
-Mutant parses the code with the `parser` gem, which only has a grammar for Ruby 3.3; run it on Ruby 3.3.13 (CI
+Mutant parses the code with the `parser` gem, which only has a grammar for Ruby 3.3; run it on Ruby 3.3.14 (CI
 does) to avoid the `parser/current` warning. Mutation runs are slow: while iterating, run one subject at a time,
 e.g. `bundle exec mutant run 'ActiveRecord::Bitwise::Layout*'`.
 

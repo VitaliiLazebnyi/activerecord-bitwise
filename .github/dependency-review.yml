@@ -17,11 +17,11 @@ scorecard-allowances:
       The per-method complexity gate (`rake flog`), a development-only tool. Ryan Davis' seattlerb projects
       publish no Scorecard practices (branch protection, CI on GitHub); flog has no runtime dependency on this
       gem and is not installed for its users.
-    score: 1.5
-    version: "4.9.4"
+    score: 2.1
+    version: "4.10.0"
   rubygems/ruby-progressbar:
     reason: >-
-      RuboCop (a development-only gate) requires it unconditionally (rubocop 1.92.2: ruby-progressbar ~> 1.7), so
+      RuboCop (a development-only gate) requires it unconditionally (rubocop 1.93.0: ruby-progressbar ~> 1.7), so
       it cannot be dropped or replaced while RuboCop runs. It is not installed for users of this gem.
     score: 2.8
     version: "1.13.0"

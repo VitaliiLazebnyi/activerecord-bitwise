@@ -34,8 +34,9 @@ jobs:
         with:
           persist-credentials: false
       # Mutant parses the code with the `parser` gem (it requires `parser/current`), whose newest release
-      # (3.3.13.0) has no grammar for Ruby 3.4 or 4.0 and warns on any Ruby other than 3.3.13. Mutation testing
-      # therefore runs on Ruby 3.3.13, the oldest supported Ruby, which every other job also tests.
+      # (3.3.14.0) has no grammar for Ruby 3.4 or 4.0 and warns on any Ruby other than 3.3.14. Mutation testing
+      # therefore runs on Ruby 3.3.14, the newest patch release of the oldest supported Ruby line. (The test matrix
+      # stays on 3.3.13 until the required status checks can be renamed, see script/outdated_holds.yml.)
       # RubyGems itself, which installs the gems here, logs a performance warning under -W:performance ("The class
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
@@ -43,9 +44,9 @@ jobs:
         uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
         with:
           bundler-cache: true
-          ruby-version: "3.3.13"
+          ruby-version: "3.3.14"
       - name: "Check the Ruby version"
-        run: "script/check_ruby.sh 3.3.13"
+        run: "script/check_ruby.sh 3.3.14"
       # Every subject, on pull requests too: any alive mutation fails the build.
       - name: "Mutant (every subject)"
         run: "bundle exec rake mutant"
