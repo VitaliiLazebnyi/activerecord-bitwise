@@ -121,7 +121,7 @@ was finished, not release dates. Nothing listed in them, or here, is installable
   `actions/dependency-review-action` v5.0.1, the PostgreSQL service image 18 to 19, current digests of the MySQL
   LTS and MySQL latest service images, and the linters zizmor 1.33.1, rumdl 0.3.9 and typos 1.52.2.
 - Dependency refresh (2026-12-12): the locked gems of `Gemfile.lock` and the Tapioca fixture application (Sorbet
-  0.6.13755, YARD 0.9.47, rubocop-yard 1.5.0, RBS 4.3.0, erb 6.1.0, json 3.3.0, ...); `step-security/harden-runner`
+  0.6.13755, YARD 0.9.47, `rubocop-yard` 1.5.0, RBS 4.3.0, erb 6.1.0, json 3.3.0, ...); `step-security/harden-runner`
   v2.24.0, ruby/setup-ruby v1.349.0, `github/codeql-action` v4.39.6, the current digests of the MySQL service
   images, and the linters rumdl 0.4.2, shfmt-py 4.3.0 and typos 1.53.0. diff-lcs stays on 1.x and prism on 1.x
   (their holds name the blocking constraints).
