@@ -17,7 +17,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -37,7 +37,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -54,7 +54,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -76,7 +76,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -95,7 +95,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -115,7 +115,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -137,7 +137,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -161,7 +161,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -178,7 +178,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -198,7 +198,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -215,7 +215,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -235,7 +235,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -254,7 +254,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -274,7 +274,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -291,7 +291,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -312,7 +312,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: "${{ matrix.ruby }}"
@@ -345,7 +345,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -365,7 +365,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: "${{ matrix.ruby }}"
@@ -417,7 +417,7 @@ jobs:
     steps:
       # Sudo and containers stay available: the job runs a database service container.
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -436,7 +436,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -448,9 +448,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: "mysql:lts@sha256:1f2ca53a9e94ff9f1f313099fa7dc7fb2f72e180ca5b2ef83574031e451bbbf1"
+          - image: "mysql:lts@sha256:b0007ee20ed1ad58819dda860ec0c5959bb649f2bcfaf5f772ba568a7b950afb"
             name: "lts"
-          - image: "mysql:latest@sha256:9092489f49fb59c4ba6c1425c6a59f71f864f24bf4339a5a26b718adc7a8b343"
+          - image: "mysql:latest@sha256:93c94e990e630c23f5ad4858b2c0484db7679c931b5cde924783c0cdc312223e"
             name: "latest"
     timeout-minutes: 15
 
@@ -481,7 +481,7 @@ jobs:
     steps:
       # Sudo and containers stay available: the job runs a database service container.
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -500,7 +500,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -520,7 +520,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -540,7 +540,7 @@ jobs:
       # Gem::Specification reached 8 shape variations"); the installation keeps only the deprecation warnings.
       - env:
           RUBYOPT: "-W:deprecated"
-        uses: "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f"  # v1.345.0
+        uses: "ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973"  # v1.349.0
         with:
           bundler-cache: true
           ruby-version: ".ruby-version"
@@ -572,7 +572,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"  # v2.23.0
+        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443

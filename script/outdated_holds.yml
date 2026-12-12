@@ -2,18 +2,18 @@
 # Dependencies that are deliberately NOT at their newest release, with the reason (`blocked_by`: the exact upstream
 # constraint, or `reason`). `rake outdated` (script/outdated.rb) fails for any other outdated dependency and for a
 # hold that is no longer needed. Sections: gems, actions, images, rubies (by release line) and tools.
-# Each gem entry quotes the exact blocking constraint (checked against rubygems.org on 2026-11-29).
+# Each gem entry quotes the exact blocking constraint (checked against rubygems.org on 2026-12-12).
 gems:
   diff-lcs:
     blocked_by:
       - "rspec-expectations 3.13.6: diff-lcs >= 1.2.0, < 2.0"
       - "rspec-mocks 3.13.9: diff-lcs >= 1.2.0, < 2.0"
-    newest: "2.0.0"
+    newest: "2.1.0"
   prism:
     blocked_by:
       - "debride 1.15.2: prism ~> 1.7"
       - "rbi 0.5.0: prism ~> 1.0"
-    newest: "2.1.0"
+    newest: "2.3.0"
 # The branch ruleset of `main` requires the status checks "RSpec (Ruby 3.3.13)", "RSpec (Ruby 3.4.12)" and
 # "RSpec (Ruby 4.0.9)" by their exact names, and the name of each job carries the Ruby it runs. A newer patch
 # release renames the job, so the required check would never report and no pull request could merge. The pinned
