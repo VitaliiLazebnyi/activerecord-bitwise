@@ -24,7 +24,7 @@ jobs:
       # Audit, not block: the release only runs for a version tag, so an allow-list could not be exercised before
       # the publish it would have to let through. The egress of every release is recorded (StepSecurity insights).
       - name: "Harden the runner (egress audit)"
-        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
+        uses: "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"  # v2.24.1
         with:
           disable-sudo-and-containers: "true"
           egress-policy: "audit"
@@ -85,7 +85,7 @@ jobs:
     steps:
       # Audit, not block: see the build_and_release job.
       - name: "Harden the runner (egress audit)"
-        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
+        uses: "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"  # v2.24.1
         with:
           disable-sudo-and-containers: "true"
           egress-policy: "audit"
@@ -126,7 +126,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
+        uses: "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"  # v2.24.1
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
@@ -156,7 +156,7 @@ jobs:
     runs-on: "ubuntu-26.04"
     steps:
       - name: "Harden the runner (egress allow-list)"
-        uses: "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"  # v2.24.0
+        uses: "step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c"  # v2.24.1
         with:
           allowed-endpoints: >-
             *.blob.core.windows.net:443
